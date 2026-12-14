@@ -311,6 +311,7 @@ $('statsView').addEventListener('click', e => {
       ticking = false;
       const el = e.target.closest && e.target.closest('[data-tip]');
       const text = el && (el.dataset.tip || '');
+      if (document.querySelector('.block.drag')) { tip.classList.remove('on'); return; }
       if (!text || e.target.closest('dialog')) { tip.classList.remove('on'); return; }
       tip.textContent = text; tip.classList.add('on');
       const w = tip.offsetWidth, h = tip.offsetHeight;

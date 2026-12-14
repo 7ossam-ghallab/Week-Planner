@@ -291,10 +291,22 @@ function draw(){
 function blockHtml(b){
   const tp = tmap[b.typeId], st = b.status || 'Planned', es = events.filter(x => x.blockId === b.id).sort((a, c) => a.timeMin - c.timeMin);
   const evs = es.map(x => `<i class="ev ${x.status}" data-ev="${x.id}" style="left:${(x.timeMin-b.startMin)/60*HOUR_PX}px;width:${Math.max(x.durationMin/60*HOUR_PX,12)}px"></i>`).join('');
-  const labels = es.map((x, i) => { const nx = es[i + 1], w = nx ? Math.max((nx.timeMin - x.timeMin) / 60 * HOUR_PX - 4, 24) : 190, name = esc(x.title || t('untitled'));
-    return `<div class="evl ${x.status}" data-ev="${x.id}" data-b="${b.id}" title="${name} ${fmt(x.timeMin)} – ${fmt(x.timeMin + x.durationMin)}" style="left:${px(x.timeMin)}px;max-width:${w}px;min-width:${Math.max(x.durationMin/60*HOUR_PX,12)}px">${name} · ${fmt(x.timeMin)}–${fmt(x.timeMin + x.durationMin)}</div>`; }).join('');
+  const evWord = s => t({ Confirmed: 'ok', Missed: 'missed', Skipped: 'skipped' }[s] || 'pend');
+  const labels = es.map((x, i) => { const nx = es[i + 1], raw = nx ? Math.max((nx.timeMin - x.timeMin) / 60 * HOUR_PX - 4, 24) : 190, w = Math.max(Math.min(raw, (b.endMin - x.timeMin) / 60 * HOUR_PX - 4), 24), name = esc(x.title || t('untitled'));
+    return `<div class="evl ${x.status}" data-ev="${x.id}" data-b="${b.id}" data-tip="${esc(`${x.title || t('untitled')}\n${fmt(x.timeMin)} - ${fmt(x.timeMin + x.durationMin)} · ${evWord(x.status)}`)}" style="left:${px(x.timeMin)}px;max-width:${w}px;min-width:${Math.min(Math.max(x.durationMin/60*HOUR_PX,12), w)}px">${name} · ${fmt(x.timeMin)}–${fmt(x.timeMin + x.durationMin)}</div>`; }).join('');
   const icon = { Doing: ic('play'), Done: ic('check'), Cancelled: ic('x') }[st] || '';
-  return labels + `<div class="block ${st}" data-id="${b.id}" style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${(b.endMin-b.startMin)/60*HOUR_PX}px;background:var(--block-color)">
+  // Quick-info box (same #chartTip as Month/Year) only when the block is too narrow to read its text.
+  const widthPx = (b.endMin - b.startMin) / 60 * HOUR_PX;
+  let blkTip = '';
+  if (widthPx < 170) {
+    const lines = [tname(tp), new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)),
+      `${fmt(b.startMin)} – ${fmt(b.endMin)} · ${hrs(b.endMin - b.startMin)} ${t('h')}`, t('st' + st)];
+    es.forEach(x => lines.push(`• ${x.title || t('untitled')} · ${fmt(x.timeMin)} – ${fmt(x.timeMin + x.durationMin)} · ${evWord(x.status)}`));
+    if (b.notes) { const d = document.createElement('div'); d.innerHTML = noteToHtml(b.notes); const snip = d.textContent.replace(/\s+/g, ' ').trim();
+      if (snip) lines.push(snip.length > 90 ? snip.slice(0, 90) + '…' : snip); }
+    blkTip = ` data-tip="${esc(lines.join('\n'))}"`;
+  }
+  return labels + `<div class="block ${st}" data-id="${b.id}"${blkTip} style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${widthPx}px;background:var(--block-color)">
     <i class="h l" data-h="l"></i><span class="n">${icon}<span class="block-type-icon">${ic(tp.icon || 'calendar-clock')}</span>${tname(tp)}${b.notes ? ` <span class="note" title="${t('noteIcon')}">${ic('sticky-note')}</span>` : ''}</span><small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small>${evs}<i class="h r" data-h="r"></i>
     <button class="add" title="${t('addEv')}">${ic('plus')}</button><button class="del" title="${t('del')}">${ic('x')}</button><button class="done" title="${t('stDone')}">${ic('check')}</button></div>`;
 }

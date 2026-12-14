@@ -48,16 +48,44 @@ static class Ui
     {
         Brush fg = bg == null ? Fg : On(C(bg));
         Brush back = bg == null ? Soft : Hex(bg);
-        if (Space && bg != null)
+        System.Windows.Media.Effects.Effect? fx = null;
+        if (bg != null)
         {
-            // Space primary buttons use a black gradient with a sheen at the top, white label
-            fg = Hex("#FFFFFF");
-            back = new LinearGradientBrush(Color.FromRgb(58, 58, 70), Color.FromRgb(8, 8, 12), new Point(0, 0), new Point(0, 1));
+            // Primary button: mirrors the timer page's "Start" button (the web UI's .pri) —
+            // a 135° accent gradient with a soft accent glow behind it.
+            var c = C(bg);
+            if (Space)
+            {
+                // Space primary buttons use a black gradient with a sheen at the top, white label
+                fg = Hex("#FFFFFF");
+                back = new LinearGradientBrush(Color.FromRgb(58, 58, 70), Color.FromRgb(8, 8, 12), new Point(0, 0), new Point(0, 1));
+                fx = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.18 };
+            }
+            else
+            {
+                var hi = Mix(Colors.White, .12, c); var lo = Mix(Colors.Black, .22, c);
+                back = new LinearGradientBrush(hi, lo, new Point(0, 0), new Point(1, 1));
+                fx = new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = 10, ShadowDepth = 3, Direction = 270, Opacity = 0.35 };
+            }
         }
         var p = new StackPanel { Orientation = Orientation.Horizontal };
         p.Children.Add(Icon(glyph, 12, fg));
         var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
-        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3), Background = back };
+        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3), Background = back, Effect = fx };
+        b.Click += (_, _) => a(); return b;
+    }
+    // Secondary button with a white, glowing background (the island's alternate style).
+    public static Button GlowBtn(string glyph, string text, Action a)
+    {
+        Brush fg = Hex("#10141A");
+        Brush back = new LinearGradientBrush(Colors.White, Color.FromRgb(220, 230, 245), new Point(0, 0), new Point(1, 1));
+        var glow = Light
+            ? new System.Windows.Media.Effects.DropShadowEffect { Color = AccentC, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.45 }
+            : new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.5 };
+        var p = new StackPanel { Orientation = Orientation.Horizontal };
+        p.Children.Add(Icon(glyph, 12, fg));
+        var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
+        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3), Background = back, Effect = glow };
         b.Click += (_, _) => a(); return b;
     }
     public static Button IconBtn(string glyph, Action a)
@@ -137,9 +165,9 @@ public class TopPopup : Window
             actions.Children.Clear();
             if (!AppSettings.Get("islandActions", true)) return;
             actions.Children.Add(Ui.Btn(Ui.Stopwatch, ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
-            actions.Children.Add(Ui.Btn(Ui.Bell, ar ? "تذكير" : "Reminder", ReminderForm));
+            actions.Children.Add(Ui.GlowBtn(Ui.Bell, ar ? "تذكير" : "Reminder", ReminderForm));
             actions.Children.Add(Ui.Btn("\uE945", ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
-            actions.Children.Add(Ui.Btn("\uE70F", ar ? "ملاحظة" : "Note", NoteForm));
+            actions.Children.Add(Ui.GlowBtn("\uE70F", ar ? "ملاحظة" : "Note", NoteForm));
         };
         // swipe up on the island = quick note
         IsManipulationEnabled = true;
@@ -309,7 +337,7 @@ public class TopPopup : Window
         bar = Ui.Bar((double)TimeService.Left(t) / t.DurationSec, Ui.Accent); box.Children.Add(bar);
         var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
         bool run = t.Status == "Running";
-        row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (ar ? "إيقاف مؤقت" : "Pause") : (ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume")));
+        row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (ar ? "إيقاف مؤقت" : "Pause") : (ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume"), Ui.AccentHex));
         row.Children.Add(Ui.Btn(Ui.Stop, ar ? "إنهاء" : "Stop", () => TimeService.Act(t.Id, "Stop")));
         box.Children.Add(row);
         timerBox.Children.Add(Ui.Card(box));
