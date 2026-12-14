@@ -301,10 +301,17 @@ public class TopPopup : Window
 
     void ShowIsland()
     {
-        foreach (var h in handles.Values) h.Place(0, 0, 0, false);
+        // Only the open island's own handle pill disappears; the other islands' pills stay.
+        if (handles.TryGetValue(active.Id, out var h)) h.Place(0, 0, 0, false);
+        Width = active.Width; Left = PlaceLeftFor(active, Width); Top = 0; Show();
+        PlayEntrance();
+    }
+
+    // The normal entrance animation: slide down from the top edge while fading in.
+    void PlayEntrance()
+    {
         hiding = false; hideGen++;
         slide.Y = -90; root.Opacity = 0;
-        Width = active.Width; Left = PlaceLeftFor(active, Width); Top = 0; Show();
         slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase() });
         root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase() });
     }
@@ -346,20 +353,12 @@ public class TopPopup : Window
         root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase() });
     }
 
-    // Switching islands is an instant swap: cancel any running animation and sit fully
-    // opaque at rest, so the newly positioned island doesn't fade/slide in mid-jump.
-    void SnapVisible()
-    {
-        hiding = false; hideGen++;
-        slide.BeginAnimation(TranslateTransform.YProperty, null); slide.Y = 0;
-        root.BeginAnimation(OpacityProperty, null); root.Opacity = 1;
-    }
 
     // used by the "Preview" buttons in settings (optionally for a specific island)
     public void Preview(string? id = null)
     {
         if (!string.IsNullOrEmpty(id)) { var p = ProfileById(id); if (p != null) { active = p; builtKey = ""; } }
-        if (IsVisible) { SnapVisible(); Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; return; }
+        if (IsVisible) { Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; PlayEntrance(); return; }
         form.Children.Clear(); Refresh(); left = DateTime.Now; hoverId = null; ShowIsland();
     }
 
@@ -385,7 +384,7 @@ public class TopPopup : Window
             double hw = Math.Clamp(p.HandleSize, 24, 160), hh = Math.Max(6, hw * 0.09), hl = l + (w - hw) / 2;
             // The pills stay on top of every app whenever enabled; only the dropdown is
             // suppressed while the system reports a busy/fullscreen state.
-            handles[p.Id].Place(hl, hw, hh, !IsVisible && popupOn && p.Handle);
+            handles[p.Id].Place(hl, hw, hh, popupOn && p.Handle && (!IsVisible || p.Id != active.Id));
             bool zone = popupOn && !busy && (
                 (p.Handle && m.X >= screen.Left + (hl - 10) * k && m.X <= screen.Left + (hl + hw + 10) * k && m.Y <= screen.Top + Math.Max(12, hh + 8) * k)
                 || (m.Y <= screen.Top + 1 && m.X >= screen.Left + l * k && m.X <= screen.Left + (l + w) * k));
@@ -408,9 +407,12 @@ public class TopPopup : Window
         // Hovering another island's spot for a moment swaps to that island (one at a time).
         if (!overWin && hovered != null && hovered.Id != active.Id && (now - hoverSince).TotalMilliseconds >= 250 && HasIslandContent(hovered))
         {
-            SnapVisible();
+            // Previous island disappears immediately (no exit animation mid-jump); the new
+            // one plays its normal entrance animation at its own position.
             active = hovered; builtKey = "";
+            if (handles.TryGetValue(active.Id, out var nh)) nh.Place(0, 0, 0, false);
             form.Children.Clear(); Refresh(); left = null;
+            PlayEntrance();
             return;
         }
         bool over = overWin || hovered?.Id == active.Id;
