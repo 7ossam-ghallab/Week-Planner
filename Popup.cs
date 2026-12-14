@@ -346,11 +346,20 @@ public class TopPopup : Window
         root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase() });
     }
 
+    // Switching islands is an instant swap: cancel any running animation and sit fully
+    // opaque at rest, so the newly positioned island doesn't fade/slide in mid-jump.
+    void SnapVisible()
+    {
+        hiding = false; hideGen++;
+        slide.BeginAnimation(TranslateTransform.YProperty, null); slide.Y = 0;
+        root.BeginAnimation(OpacityProperty, null); root.Opacity = 1;
+    }
+
     // used by the "Preview" buttons in settings (optionally for a specific island)
     public void Preview(string? id = null)
     {
         if (!string.IsNullOrEmpty(id)) { var p = ProfileById(id); if (p != null) { active = p; builtKey = ""; } }
-        if (IsVisible) { CancelHide(); Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; return; }
+        if (IsVisible) { SnapVisible(); Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; return; }
         form.Children.Clear(); Refresh(); left = DateTime.Now; hoverId = null; ShowIsland();
     }
 
@@ -399,7 +408,7 @@ public class TopPopup : Window
         // Hovering another island's spot for a moment swaps to that island (one at a time).
         if (!overWin && hovered != null && hovered.Id != active.Id && (now - hoverSince).TotalMilliseconds >= 250 && HasIslandContent(hovered))
         {
-            CancelHide();
+            SnapVisible();
             active = hovered; builtKey = "";
             form.Children.Clear(); Refresh(); left = null;
             return;
