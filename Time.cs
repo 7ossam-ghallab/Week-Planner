@@ -36,6 +36,13 @@ public static class TimeService
         else return;
         Log(db, t, action); db.SaveChanges(); Changed?.Invoke();
     }
+    // Hard delete: removes the timer and its log history (works on a running/paused timer too).
+    public static void DeleteTimer(int id)
+    {
+        using var db = new AppDb(); var t = db.Timers.Find(id); if (t == null) return;
+        db.TimerLogs.RemoveRange(db.TimerLogs.Where(l => l.TimerId == id));
+        db.Timers.Remove(t); db.SaveChanges(); Changed?.Invoke();
+    }
     public static void Remind(string title, long due, bool fast = false)
     {
         if (due <= Now) return;
@@ -45,6 +52,12 @@ public static class TimeService
     {
         using var db = new AppDb(); var r = db.Reminders.Find(id); if (r == null) return;
         r.Status = "Cancelled"; db.SaveChanges(); Changed?.Invoke();
+    }
+    // Hard delete: removes the reminder record entirely (pending or done).
+    public static void DeleteReminder(int id)
+    {
+        using var db = new AppDb(); var r = db.Reminders.Find(id); if (r == null) return;
+        db.Reminders.Remove(r); db.SaveChanges(); Changed?.Invoke();
     }
     public static void DoneReminder(int id)
     {
