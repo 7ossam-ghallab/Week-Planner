@@ -14,7 +14,7 @@ namespace WeekPlanner;
 
 static class Ui
 {
-    public const string Stopwatch = "\uE916", Bell = "\uEA8F", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Check = "\uE73E", Calendar = "\uE787", Up = "\uE70E", Down = "\uE70D";
+    public const string Stopwatch = "\uE916", Bell = "\uEA8F", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Check = "\uE73E", Calendar = "\uE787", Up = "\uE70E", Down = "\uE70D", Note = "\uE70F";
     public static bool Light => AppSettings.Get("theme", "dark") == "light";
     public static bool Space => AppSettings.Get("theme", "dark") == "space";
     // The "radius" setting (0-24) drives every box: notifications, the top island and their inner controls
@@ -168,7 +168,7 @@ public class TopPopup : Window
             actions.Children.Add(Ui.Btn(Ui.Stopwatch, ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
             actions.Children.Add(Ui.GlowBtn(Ui.Bell, ar ? "تذكير" : "Reminder", ReminderForm));
             actions.Children.Add(Ui.Btn("\uE945", ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
-            actions.Children.Add(Ui.GlowBtn("\uE70F", ar ? "ملاحظة" : "Note", NoteForm));
+            actions.Children.Add(Ui.GlowBtn(Ui.Note, ar ? "ملاحظة" : "Note", NoteForm));
         };
         // swipe up on the island = quick note
         IsManipulationEnabled = true;
@@ -316,7 +316,8 @@ public class TopPopup : Window
             {
                 var p = new StackPanel();
                 var h = new StackPanel { Orientation = Orientation.Horizontal };
-                h.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Ui.Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+                var noteIcon = Ui.Icon(Ui.Note, 11, Ui.Dim); noteIcon.Margin = new Thickness(0, 0, 7, 0);
+                h.Children.Add(noteIcon);
                 h.Children.Add(Ui.Text(ar ? "ملاحظة" : "Note", 11, Ui.Dim));
                 p.Children.Add(h);
                 p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));

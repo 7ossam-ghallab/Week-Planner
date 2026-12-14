@@ -77,6 +77,12 @@ body{margin:0;display:flex;flex-direction:column;height:100vh;color:var(--text);
 :root[data-theme=space] .cal-d.today,:root[data-theme=space] .cal-m button.on,:root[data-theme=space] .cal-f button,:root[data-theme=space] .tp-f button,:root[data-theme=space] .pk.open .ic{color:#fff}
 :root[data-theme=space] .cal-d.today{border-color:#fff}
 :root[data-theme=space] .icon-choice.on{color:#fff;border-color:#fff}
+/* Space accent is black, so accent-coloured note buttons would vanish on the dark cards:
+   the active "Show in Dynamic Island" button becomes a black box with a white icon,
+   and pinned/hovered header buttons stay white instead of turning black. */
+:root[data-theme=space] .note-card-h button.on{background:#000;border:1px solid #3d3d48;color:#fff}
+:root[data-theme=space] .note-card.pinned .note-card-h button,:root[data-theme=space] .note-card-h button:hover{color:#fff}
+:root[data-theme=space] .note-card-h button.on:hover{color:#fff}
 :root[data-theme=space] .mday.today,:root[data-theme=space] .yd.today{border-color:#fff;outline-color:#fff}
 :root[data-theme=space] .yd{background:color-mix(in srgb,#fff var(--k,0%),var(--line))}
 :root[data-theme=space] #toast::before{background:#fff}
@@ -110,8 +116,7 @@ header{position:relative;display:flex;align-items:center;justify-content:space-b
 #views{order:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;display:flex;gap:4px;flex-wrap:nowrap;padding:5px;
   background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg)}
 #views button{min-width:64px;border:0;background:transparent;color:var(--dim);padding:9px 11px;border-radius:var(--r);font-weight:650;box-shadow:none;white-space:nowrap}
-#views button:hover{background:var(--accent-soft);color:var(--text);transform:none}
-#views button.on{color:var(--on-accent)}
+#views button:hover,#views button.on{background:#fff;color:#000;box-shadow:none;transform:none}
 #today{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
 #gear{width:40px;height:38px;padding:0;display:grid;place-items:center}
 #tmChip{order:2;font-variant-numeric:tabular-nums;background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
