@@ -54,15 +54,61 @@ public partial class MainWindow : Window
     public void ShowMain() { Show(); WindowState = WindowState.Normal; Activate(); }
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!exiting) { e.Cancel = true; Hide(); } base.OnClosing(e); }
 
+    // In dev the wwwroot folder sits beside the exe. In the single-file release exe there is
+    // no folder beside it (content is not extracted to a real folder WebView2 can map), so the
+    // embedded copy is extracted under the data folder on first run and mapped from there.
+    static string WebRoot()
+    {
+        var dev = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+        if (File.Exists(Path.Combine(dev, "index.html"))) return dev;
+        var dest = Path.Combine(Backup.DataDir, "wwwroot");
+        var asm = typeof(MainWindow).Assembly;
+        foreach (var name in asm.GetManifestResourceNames())
+        {
+            if (!name.StartsWith("wwwroot/", StringComparison.Ordinal)) continue;
+            var rel = name["wwwroot/".Length..].Replace('/', Path.DirectorySeparatorChar);
+            var path = Path.Combine(dest, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var s = asm.GetManifestResourceStream(name);
+            if (s == null) continue;
+            using var f = File.Create(path);
+            s.CopyTo(f);
+        }
+        return dest;
+    }
+
     async Task InitWeb()
     {
-        await Web.EnsureCoreWebView2Async();
-        Web.CoreWebView2.SetVirtualHostNameToFolderMapping("app.local", Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Allow);
-        Web.CoreWebView2.WebMessageReceived += OnMessage;
-        // links never navigate inside the app: they open in the default browser
-        Web.CoreWebView2.NewWindowRequested += (_, a) => { a.Handled = true; OpenUrl(a.Uri); };
-        Web.CoreWebView2.NavigationStarting += (_, a) => { if (!a.Uri.StartsWith("https://app.local/", StringComparison.OrdinalIgnoreCase)) { a.Cancel = true; OpenUrl(a.Uri); } };
-        Web.CoreWebView2.Navigate("https://app.local/index.html");
+        bool ar = AppSettings.Lang() == "ar";
+        try
+        {
+            await Web.EnsureCoreWebView2Async();
+            Web.CoreWebView2.SetVirtualHostNameToFolderMapping("app.local", WebRoot(), CoreWebView2HostResourceAccessKind.Allow);
+            Web.CoreWebView2.WebMessageReceived += OnMessage;
+            // links never navigate inside the app: they open in the default browser
+            Web.CoreWebView2.NewWindowRequested += (_, a) => { a.Handled = true; OpenUrl(a.Uri); };
+            Web.CoreWebView2.NavigationStarting += (_, a) => { if (!a.Uri.StartsWith("https://app.local/", StringComparison.OrdinalIgnoreCase)) { a.Cancel = true; OpenUrl(a.Uri); } };
+            Web.CoreWebView2.Navigate("https://app.local/index.html");
+        }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            // Self-contained builds bundle .NET but not the WebView2 Evergreen runtime.
+            var go = MessageBox.Show(ar
+                ? "مكتبة WebView2 مش متثبتة على الجهاز، والبرنامج مش هيشتغل من غيرها.\n\nأفتح صفحة تنزيلها الرسمية دلوقتي؟ (التثبيت بياخد حوالي دقيقة)"
+                : "The Microsoft Edge WebView2 Runtime is not installed on this PC, and the app cannot run without it.\n\nOpen the official download page now? (Installation takes about a minute)",
+                "WeekPlanner", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (go == MessageBoxResult.Yes) OpenUrl("https://developer.microsoft.com/en-us/microsoft-edge/webview2/#downloadsection");
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            App.Log(ex);
+            MessageBox.Show(ar
+                ? "حصلت مشكلة في تشغيل واجهة البرنامج. جرّب تقفل البرنامج وتفتحه تاني، ولو المشكلة فضلت ابعت ملف errors.log من مجلد بيانات البرنامج."
+                : "The app interface failed to start. Try closing and reopening the app; if it keeps happening, please send the errors.log file from the app's data folder.",
+                "WeekPlanner", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Application.Current.Shutdown();
+        }
     }
     void Push() => Web.CoreWebView2?.PostWebMessageAsJson("{\"push\":\"reload\"}");
 
