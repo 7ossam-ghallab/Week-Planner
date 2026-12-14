@@ -294,6 +294,8 @@ public class TopPopup : Window
         if (p.BtnReminder) actions.Children.Add(Ui.GlowBtn(Ui.Bell, Ar ? "تذكير" : "Reminder", ReminderForm));
         if (p.BtnFast) actions.Children.Add(Ui.Btn("\uE945", Ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
         if (p.BtnNote) actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), Ar ? "ملاحظة" : "Note", NoteForm));
+        // Buttons expand to fill the island's width: as many equal columns as enabled buttons.
+        actions.Columns = Math.Max(1, actions.Children.Count);
     }
 
     void ShowIsland()
@@ -463,7 +465,7 @@ public class TopPopup : Window
         if (t.Title != "") box.Children.Add(Ui.Text(t.Title, 12, Ui.Dim));
         clock = Ui.Text(Span(TimeService.Left(t)), 36, Ui.Fg, true); clock.FlowDirection = FlowDirection.LeftToRight; clock.HorizontalAlignment = HorizontalAlignment.Center; box.Children.Add(clock);
         bar = Ui.Bar((double)TimeService.Left(t) / t.DurationSec, Ui.Accent); box.Children.Add(bar);
-        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+        var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 8, 0, 0) };
         bool run = t.Status == "Running";
         row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (Ar ? "إيقاف مؤقت" : "Pause") : (Ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume"), Ui.AccentHex));
         row.Children.Add(Ui.Btn(Ui.Stop, Ar ? "إنهاء" : "Stop", () => TimeService.Act(t.Id, "Stop")));
