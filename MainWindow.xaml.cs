@@ -161,6 +161,8 @@ public partial class MainWindow : Window
             "setBlockState" => SetBlockState(data),
             "testAlert" => TestAlert(data.GetProperty("kind").GetString()!),
             "deleteType" => DeleteType(data.GetProperty("id").GetInt32()),
+            "saveSubcategory" => SaveSubcategory(data),
+            "deleteSubcategory" => DeleteSubcategory(data.GetProperty("id").GetInt32()),
             "addBlock" => AddBlock(data),
             "updateBlock" => UpdateBlock(data),
             "deleteBlock" => DeleteBlock(data.GetProperty("id").GetInt32()),
@@ -233,7 +235,7 @@ public partial class MainWindow : Window
         using var db = new AppDb();
         var blocks = db.Blocks.Where(b => b.Date.CompareTo(start) >= 0 && b.Date.CompareTo(end) <= 0).ToList();
         var ids = blocks.Select(b => b.Id).ToList();
-        return new { types = db.BlockTypes.ToList(), blocks, events = db.QuickEvents.Where(q => ids.Contains(q.BlockId)).ToList() };
+        return new { types = db.BlockTypes.ToList(), subs = db.BlockSubcategories.ToList(), blocks, events = db.QuickEvents.Where(q => ids.Contains(q.BlockId)).ToList() };
     }
 
     // Data for the dedicated statistics page (blocks, appointments + timer focus inside the range).
@@ -246,13 +248,18 @@ public partial class MainWindow : Window
         long from = new DateTimeOffset(DateTime.ParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToUnixTimeMilliseconds();
         long to = new DateTimeOffset(DateTime.ParseExact(end, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(1)).ToUnixTimeMilliseconds();
         var timers = db.Timers.Where(t => t.CreatedAt >= from && t.CreatedAt < to).AsNoTracking().ToList();
-        return new { types = db.BlockTypes.AsNoTracking().ToList(), blocks, events, timers };
+        return new { types = db.BlockTypes.AsNoTracking().ToList(), subs = db.BlockSubcategories.AsNoTracking().ToList(), blocks, events, timers };
     }
+
+    // A subcategory only counts when it exists and belongs to the block's type; otherwise none.
+    static int ValidSub(AppDb db, int subId, int typeId) =>
+        subId > 0 && db.BlockSubcategories.Any(s => s.Id == subId && s.TypeId == typeId) ? subId : 0;
 
     static object AddBlock(JsonElement d)
     {
         using var db = new AppDb();
-        var b = new Block { TypeId = d.GetProperty("typeId").GetInt32(), Date = d.GetProperty("date").GetString()!,
+        int typeId = d.GetProperty("typeId").GetInt32();
+        var b = new Block { TypeId = typeId, SubId = ValidSub(db, d.TryGetProperty("subId", out var sb) ? sb.GetInt32() : 0, typeId), Date = d.GetProperty("date").GetString()!,
             StartMin = d.GetProperty("startMin").GetInt32(), EndMin = d.GetProperty("endMin").GetInt32() };
         db.Blocks.Add(b); db.SaveChanges();
         return b;
@@ -268,6 +275,7 @@ public partial class MainWindow : Window
         b.StartMin = d.GetProperty("startMin").GetInt32();
         b.EndMin = d.GetProperty("endMin").GetInt32();
         if (d.TryGetProperty("typeId", out var ti)) b.TypeId = ti.GetInt32();
+        if (d.TryGetProperty("subId", out var sb)) b.SubId = ValidSub(db, sb.GetInt32(), b.TypeId);
         if (d.TryGetProperty("status", out var st)) b.Status = st.GetString() ?? "Planned";
         if (d.TryGetProperty("notes", out var nt)) b.Notes = nt.GetString() ?? "";
         // Moving a block moves its quick events with it (and re-arms them)
@@ -344,7 +352,32 @@ public partial class MainWindow : Window
         using var db = new AppDb();
         if (db.Blocks.Any(b => b.TypeId == id)) return false;
         var t = db.BlockTypes.Find(id);
-        if (t != null) { db.BlockTypes.Remove(t); db.SaveChanges(); }
+        if (t != null) { db.BlockSubcategories.RemoveRange(db.BlockSubcategories.Where(s => s.TypeId == id)); db.BlockTypes.Remove(t); db.SaveChanges(); }
+        return true;
+    }
+
+    static object SaveSubcategory(JsonElement d)
+    {
+        int id = d.GetProperty("id").GetInt32(), typeId = d.GetProperty("typeId").GetInt32();
+        string name = (d.GetProperty("name").GetString() ?? "").Trim();
+        if (name == "") return false;
+        using var db = new AppDb();
+        if (!db.BlockTypes.Any(t => t.Id == typeId)) return false;
+        var s = id == 0 ? new BlockSubcategory { TypeId = typeId } : db.BlockSubcategories.Find(id);
+        if (s == null) return false;
+        if (id == 0) db.BlockSubcategories.Add(s);
+        s.Name = name;
+        db.SaveChanges();
+        return s;
+    }
+
+    // A subcategory that still has blocks can't be deleted (returns false)
+    static object DeleteSubcategory(int id)
+    {
+        using var db = new AppDb();
+        if (db.Blocks.Any(b => b.SubId == id)) return false;
+        var s = db.BlockSubcategories.Find(id);
+        if (s != null) { db.BlockSubcategories.Remove(s); db.SaveChanges(); }
         return true;
     }
 
@@ -360,7 +393,7 @@ public partial class MainWindow : Window
         if (st.ValueKind == JsonValueKind.Null) { if (b != null) { db.Blocks.Remove(b); db.SaveChanges(); } return true; }
         var bj = st.GetProperty("block");
         if (b == null) { b = new Block { Id = id }; db.Blocks.Add(b); }
-        b.TypeId = bj.GetProperty("typeId").GetInt32(); b.Date = bj.GetProperty("date").GetString()!;
+        b.TypeId = bj.GetProperty("typeId").GetInt32(); b.SubId = ValidSub(db, bj.TryGetProperty("subId", out var sb) ? sb.GetInt32() : 0, b.TypeId); b.Date = bj.GetProperty("date").GetString()!;
         b.StartMin = bj.GetProperty("startMin").GetInt32(); b.EndMin = bj.GetProperty("endMin").GetInt32();
         b.Notes = bj.GetProperty("notes").GetString() ?? ""; b.Status = bj.GetProperty("status").GetString() ?? "Planned";
         foreach (var e in st.GetProperty("events").EnumerateArray())

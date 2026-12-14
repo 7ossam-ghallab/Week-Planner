@@ -249,6 +249,14 @@ textarea{min-height:90px;resize:vertical}
 .icon-picker{display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:7px;margin:8px 0 14px}
 .icon-choice{height:38px;padding:8px;display:grid;place-items:center;border-radius:var(--r-sm);background:var(--field)}.icon-choice .ic{width:18px;height:18px}
 .icon-choice.on{color:var(--accent);background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),0 0 12px var(--accent-soft)}
+.tp-sub-row{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.tp-sub-row input{flex:1;min-width:0;margin:0}
+.tp-sub-del{width:32px;height:32px;padding:0;display:grid;place-items:center;flex:none;color:var(--dim)}
+.tp-sub-del:hover{color:#e5484d}
+#tpSubAddRow{display:flex;gap:8px;margin:2px 0 14px}
+#tpSubAddRow input{flex:1;min-width:0;margin:0}
+#tpSubAddRow button{flex:none}
+#blkSubRow{margin-bottom:12px}
 
 /* ---- dialogs (no transform/filter on <dialog>: pickers inside are position:fixed) ---- */
 dialog{position:fixed;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--r-lg);padding:25px;min-width:360px;max-height:85vh;overflow:auto;

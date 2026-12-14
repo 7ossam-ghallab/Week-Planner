@@ -317,7 +317,8 @@ public class TopPopup : Window
             h.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
             h.Children.Add(Ui.Text(head, 11, Ui.Dim));
             p.Children.Add(h);
-            p.Children.Add(Ui.Text(b == null ? empty : type?.Name ?? "?", 18, Ui.Fg, true));
+            var subName = b == null || b.SubId == 0 ? null : db.BlockSubcategories.Find(b.SubId)?.Name;
+            p.Children.Add(Ui.Text(b == null ? empty : (type?.Name ?? "?") + (string.IsNullOrWhiteSpace(subName) ? "" : " · " + subName), 18, Ui.Fg, true));
             if (b != null) p.Children.Add(Ui.Text(detail, 12, Ui.Dim));
             if (progress != null) p.Children.Add(Ui.Bar(progress.Value, color));
             info.Children.Add(Ui.Card(p));

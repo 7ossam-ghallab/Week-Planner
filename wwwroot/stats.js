@@ -75,6 +75,7 @@ function statsCompute(raw){
   // The statistics range may include types that are not part of the week currently loaded,
   // so make sure every type returned by getStats is resolvable by name/icon/colour.
   types.forEach(x => { tmap[x.id] = x; });
+  if (raw.subs) subs = raw.subs;
   (raw.blocks || []).forEach(b => {
     bmap[b.id] = b;
     const day = by[b.date];
