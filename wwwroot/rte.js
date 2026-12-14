@@ -51,18 +51,29 @@ document.addEventListener('click', e => {
 });
 
 function makeRte(host){
-  const B = [['h2', 'H2'], ['h3', 'H3'], '|', ['bold', 'B'], ['italic', 'I'], ['underline', 'U'], ['strikeThrough', 'S'], '|', ['ul', ic('list')], ['ol', ic('list-ordered')], ['quote', ic('quote')], '|', ['link', ic('link')], ['unlink', ic('unlink')], ['clear', ic('eraser')]];
+  const B = [['h2', 'heading-2'], ['h3', 'heading-3'], '|', ['bold', 'bold'], ['italic', 'italic'], ['underline', 'underline'], ['strikeThrough', 'strikethrough'], '|', ['ul', 'list'], ['ol', 'list-ordered'], ['quote', 'quote'], '|', ['link', 'link'], ['unlink', 'unlink'], ['clear', 'eraser']];
   const tip = { h2: ['عنوان كبير', 'Heading'], h3: ['عنوان صغير', 'Subheading'], bold: ['عريض', 'Bold'], italic: ['مائل', 'Italic'], underline: ['خط تحت', 'Underline'], strikeThrough: ['شطب', 'Strikethrough'],
     ul: ['قائمة نقط', 'Bullet list'], ol: ['قائمة مرقمة', 'Numbered list'], quote: ['اقتباس', 'Quote'], link: ['رابط', 'Link'], unlink: ['شيل الرابط', 'Remove link'], clear: ['مسح التنسيق', 'Clear formatting'] };
   host.innerHTML = '<div class="rte-box"><div class="rte-bar"></div><div class="rte-link"><input dir="ltr" placeholder="https://"><button type="button" class="pri"></button></div><div class="rte" contenteditable="true" dir="auto"></div></div>';
   const bar = host.querySelector('.rte-bar'), ed = host.querySelector('.rte'), lk = host.querySelector('.rte-link'), lkIn = lk.querySelector('input'), lkBtn = lk.querySelector('button');
   const L = () => S.lang === 'ar' ? 0 : 1;
   const paintBar = () => {
-    bar.innerHTML = B.map(b => b === '|' ? '<i></i>' : `<button type="button" data-c="${b[0]}" title="${tip[b[0]][L()]}" style="${b[0] === 'italic' ? 'font-style:italic;' : ''}${b[0] === 'underline' ? 'text-decoration:underline;' : ''}${b[0] === 'strikeThrough' ? 'text-decoration:line-through;' : ''}">${b[1]}</button>`).join('');
+    bar.innerHTML = B.map(b => b === '|' ? '<i></i>' : `<button type="button" data-c="${b[0]}" title="${tip[b[0]][L()]}">${ic(b[1])}</button>`).join('');
     lkBtn.textContent = S.lang === 'ar' ? 'تطبيق' : 'Apply'; ed.dataset.ph = S.lang === 'ar' ? 'اكتب ملاحظاتك هنا…' : 'Write your notes here…';
   };
   let saved = null;
-  const keep = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
+  const keep = () => { const s = getSelection(); if (s.rangeCount && ed.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); refreshBar(); };
+  // Highlight the toolbar buttons whose formatting is active at the cursor/selection.
+  const refreshBar = () => {
+    if (!ed.contains(getSelection().anchorNode)) return;
+    const st = { bold: 'bold', italic: 'italic', underline: 'underline', strikeThrough: 'strikeThrough', ul: 'insertUnorderedList', ol: 'insertOrderedList' };
+    let blk = ''; try { blk = (document.queryCommandValue('formatBlock') || '').toLowerCase(); } catch (e) {}
+    bar.querySelectorAll('button').forEach(b => {
+      const c = b.dataset.c; let on = false;
+      try { on = c === 'h2' || c === 'h3' ? blk === c : c === 'quote' ? blk === 'blockquote' : st[c] ? document.queryCommandState(st[c]) : false; } catch (e) {}
+      b.classList.toggle('on', !!on);
+    });
+  };
   const restore = () => { ed.focus(); if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
   ed.addEventListener('keyup', keep); ed.addEventListener('mouseup', keep); ed.addEventListener('blur', keep);
   const block = tag => { const cur = (document.queryCommandValue('formatBlock') || '').toLowerCase(); document.execCommand('formatBlock', false, cur === tag ? 'p' : tag); };

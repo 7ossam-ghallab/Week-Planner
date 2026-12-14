@@ -6,7 +6,7 @@ Object.assign(IC, {
   "calendar": '<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
   "clock": '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   "list": '<path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
-  "list-ordered": '<path d="M11 6h10M11 12h10M11 18h10"/><path d="M4 5.5 5.5 4.5V9"/><path d="M3.5 14.5c.4-.9 2.5-.9 2.5.3 0 1-1.7 1.4-2.5 2.7H6"/><path d="M3.5 19.5h2l-1 1.2c1.1-.2 1.8.5 1.8 1.1 0 .8-.9 1.4-2.3.9"/>',
+  "list-ordered": '<path d="M11 6h10M11 12h10M11 18h10"/><text x="4.6" y="6" font-size="8.5" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle" dominant-baseline="central">1</text><text x="4.6" y="12" font-size="8.5" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle" dominant-baseline="central">2</text><text x="4.6" y="18" font-size="8.5" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle" dominant-baseline="central">3</text>',
   "quote": '<path d="M4 8h5v5c0 2.2-1.2 3.4-3.2 3.6M14 8h5v5c0 2.2-1.2 3.4-3.2 3.6"/>',
   "link": '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   "unlink": '<path d="m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="m5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71"/><path d="M8 2v3M2 8h3M16 22v-3M22 16h-3"/>',
@@ -22,5 +22,11 @@ Object.assign(IC, {
   "chart": '<path d="M3 3v18h18"/><path d="m7 15 4-4 4 4 5-7"/>',
   "trending-up": '<path d="M16 7h6v6"/><path d="m22 7-8.5 8.5-5-5L2 17"/>',
   "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-  "percent": '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>'
+  "percent": '<path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/>',
+  "bold": '<path d="M7 5v14"/><path d="M7 5h6a3.5 3.5 0 0 1 0 7H7"/><path d="M7 12h7a3.5 3.5 0 0 1 0 7H7"/>',
+  "italic": '<line x1="19" x2="14" y1="4" y2="4"/><line x1="14" x2="10" y1="4" y2="20"/><line x1="10" x2="5" y1="20" y2="20"/>',
+  "underline": '<path d="M6 4v6a6 6 0 0 0 12 0V4"/><line x1="4" x2="20" y1="20" y2="20"/>',
+  "strikethrough": '<path d="M17.5 6.8C16.6 5.2 14.9 4.2 12.3 4.2c-2.9 0-4.8 1.3-4.8 3.3 0 4.4 8.9 2.7 8.9 6.9 0 2-1.9 3.4-4.9 3.4-2.7 0-4.8-1.1-5.9-2.9"/><path d="M4 12h16"/>',
+  "heading-2": '<text x="12" y="16.5" font-size="10.5" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">H2</text>',
+  "heading-3": '<text x="12" y="16.5" font-size="10.5" font-weight="700" fill="currentColor" stroke="none" text-anchor="middle">H3</text>',
 });

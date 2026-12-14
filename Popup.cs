@@ -44,12 +44,18 @@ static class Ui
     public static Style BoxStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='TextBox'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'><Border Background='{{TemplateBinding Background}}' CornerRadius='{Rad(Inner)}' Padding='10,8'><ScrollViewer x:Name='PART_ContentHost'/></Border></ControlTemplate></Setter.Value></Setter></Style>");
     public static TextBlock Text(string s, double size, Brush fg, bool bold = false) => new() { Text = s, FontSize = size, Foreground = fg, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
     public static TextBlock Icon(string g, double size, Brush fg) => new() { Text = g, FontSize = size, Foreground = fg, FontFamily = new FontFamily("Segoe MDL2 Assets"), VerticalAlignment = VerticalAlignment.Center };
-    public static Button Btn(string glyph, string text, Action a, string? bg = null)
+    // A sheet-of-paper icon drawn as vector paths (folded corner + text lines), for notes.
+    public static FrameworkElement PaperIcon(Brush fg, double size = 11)
     {
-        Brush fg = Fg;
-        Brush back = Soft;
+        var geo = Geometry.Parse("M5 3 L14 3 L19 8 L19 21 L5 21 Z M14 3 L14 8 L19 8 M9 13 L15 13 M9 17 L13 17");
+        var path = new Path { Data = geo, Width = 24, Height = 24, Stroke = fg, StrokeThickness = 2, Fill = null,
+            StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
+        return new Viewbox { Width = size, Height = size, Stretch = Stretch.Uniform, Child = path, VerticalAlignment = VerticalAlignment.Center };
+    }
+    static (Brush fg, Brush back, System.Windows.Media.Effects.Effect? fx, Brush edge, double edgeW) PrimaryLook(string? bg)
+    {
+        Brush fg = Fg, back = Soft, edge = Brushes.Transparent; double edgeW = 0;
         System.Windows.Media.Effects.Effect? fx = null;
-        Brush edge = Brushes.Transparent; double edgeW = 0;
         if (bg != null)
         {
             // Primary button: exactly the timer page's "Start" button (the web UI's .pri) —
@@ -61,12 +67,16 @@ static class Ui
             fx = new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = 18, ShadowDepth = 5, Direction = 270, Opacity = 0.38 };
             edge = Space ? Hex("#3D3D48") : Brushes.Transparent; edgeW = 1;
         }
+        return (fg, back, fx, edge, edgeW);
+    }
+    static Button BtnCore(UIElement icon, string text, Action a, Brush fg, Brush back, System.Windows.Media.Effects.Effect? fx, Brush edge, double edgeW, bool primary)
+    {
         var p = new StackPanel { Orientation = Orientation.Horizontal };
-        p.Children.Add(Icon(glyph, 12, fg));
+        p.Children.Add(icon);
         var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
-        if (bg != null) label.FontWeight = FontWeights.Bold; // .pri is font-weight 750
+        if (primary) label.FontWeight = FontWeights.Bold; // .pri is font-weight 750
         var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(13, 8, 13, 8), Margin = new Thickness(3), Background = back, Effect = fx, BorderBrush = edge, BorderThickness = new Thickness(edgeW) };
-        if (bg != null)
+        if (primary)
         {
             // web button hover lift: translateY(-1px)
             var tr = new TranslateTransform(); b.RenderTransform = tr;
@@ -75,8 +85,17 @@ static class Ui
         }
         b.Click += (_, _) => a(); return b;
     }
-    // Secondary button with a white, glowing background (the island's alternate style).
-    public static Button GlowBtn(string glyph, string text, Action a)
+    public static Button Btn(string glyph, string text, Action a, string? bg = null)
+    {
+        var l = PrimaryLook(bg);
+        return BtnCore(Icon(glyph, 12, l.fg), text, a, l.fg, l.back, l.fx, l.edge, l.edgeW, bg != null);
+    }
+    public static Button Btn(UIElement icon, string text, Action a, string? bg = null)
+    {
+        var l = PrimaryLook(bg);
+        return BtnCore(icon, text, a, l.fg, l.back, l.fx, l.edge, l.edgeW, bg != null);
+    }
+    static Button GlowCore(UIElement icon, string text, Action a)
     {
         Brush fg = Hex("#10141A");
         Brush back = new LinearGradientBrush(Colors.White, Color.FromRgb(220, 230, 245), new Point(0, 0), new Point(1, 1));
@@ -84,11 +103,14 @@ static class Ui
             ? new System.Windows.Media.Effects.DropShadowEffect { Color = AccentC, BlurRadius = 12, ShadowDepth = 0, Opacity = 0.45 }
             : new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.5 };
         var p = new StackPanel { Orientation = Orientation.Horizontal };
-        p.Children.Add(Icon(glyph, 12, fg));
+        p.Children.Add(icon);
         var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
         var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(13, 8, 13, 8), Margin = new Thickness(3), Background = back, Effect = glow };
         b.Click += (_, _) => a(); return b;
     }
+    // Secondary button with a white, glowing background (the island's alternate style).
+    public static Button GlowBtn(string glyph, string text, Action a) => GlowCore(Icon(glyph, 12, Hex("#10141A")), text, a);
+    public static Button GlowBtn(UIElement icon, string text, Action a) => GlowCore(icon, text, a);
     public static Button IconBtn(string glyph, Action a)
     {
         var b = new Button { Content = Icon(glyph, 12, Fg), Style = ButtonStyle, Background = Brushes.Transparent, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(1) };
@@ -168,7 +190,7 @@ public class TopPopup : Window
             actions.Children.Add(Ui.Btn(Ui.Stopwatch, ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
             actions.Children.Add(Ui.GlowBtn(Ui.Bell, ar ? "تذكير" : "Reminder", ReminderForm));
             actions.Children.Add(Ui.Btn("\uE945", ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
-            actions.Children.Add(Ui.GlowBtn(Ui.Note, ar ? "ملاحظة" : "Note", NoteForm));
+            actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), ar ? "ملاحظة" : "Note", NoteForm));
         };
         // swipe up on the island = quick note
         IsManipulationEnabled = true;
@@ -316,7 +338,7 @@ public class TopPopup : Window
             {
                 var p = new StackPanel();
                 var h = new StackPanel { Orientation = Orientation.Horizontal };
-                var noteIcon = Ui.Icon(Ui.Note, 11, Ui.Dim); noteIcon.Margin = new Thickness(0, 0, 7, 0);
+                var noteIcon = Ui.PaperIcon(Ui.Dim, 11); noteIcon.Margin = new Thickness(0, 0, 7, 0);
                 h.Children.Add(noteIcon);
                 h.Children.Add(Ui.Text(ar ? "ملاحظة" : "Note", 11, Ui.Dim));
                 p.Children.Add(h);

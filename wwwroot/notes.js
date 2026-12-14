@@ -39,9 +39,9 @@ function drawNotesPage(){
     return `<article class="note-card ${n.pinned ? 'pinned' : ''} ${n.island ? 'in-island' : ''}" data-id="${n.id}">
       <div class="note-card-h"><h4>${esc(n.title || t('untitledNote'))}</h4>
         <button type="button" data-act="island" class="${n.island ? 'on' : ''}" title="${t('noteIsland')}">${ic('sparkles')}</button>
-        <button type="button" data-act="pin" title="${n.pinned ? t('noteUnpin') : t('notePin')}">${ic(n.pinned ? 'pin-off' : 'pin')}</button></div>
+        <button type="button" data-act="pin" title="${n.pinned ? t('noteUnpin') : t('notePin')}">${ic(n.pinned ? 'sticky-note' : 'pin')}</button></div>
       <p>${esc(snippet)}</p>
-      <footer><span class="note-date">${n.pinned ? ic('pin') + ' ' + t('pinned') + ' · ' : ''}${noteDate(n)}</span>
+      <footer><span class="note-date">${n.pinned ? ic('sticky-note') + ' ' + t('pinned') + ' · ' : ''}${noteDate(n)}</span>
         <div class="note-actions"><button type="button" data-act="edit" title="${t('edit')}">${ic('pencil')}</button>
         <button type="button" data-act="del" class="danger-ghost" title="${t('del')}">${ic('trash-2')}</button></div></footer>
     </article>`;
