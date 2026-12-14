@@ -245,6 +245,7 @@ public class TopPopup : Window
     IslandProfile active = new();
     readonly Dictionary<string, IslandHandle> handles = new();
     string? hoverId; DateTime hoverSince;
+    bool hiding; int hideGen;
 
     public TopPopup()
     {
@@ -301,15 +302,55 @@ public class TopPopup : Window
     void ShowIsland()
     {
         foreach (var h in handles.Values) h.Place(0, 0, 0, false);
+        hiding = false; hideGen++;
+        slide.Y = -90; root.Opacity = 0;
         Width = active.Width; Left = PlaceLeftFor(active, Width); Top = 0; Show();
-        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-90, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase() });
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase() });
+        root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)) { EasingFunction = new CubicEase() });
+    }
+
+    // Disappear animation: slide up + fade out, then hide for real. Instant when animate is false.
+    void HideIsland(bool animate = true)
+    {
+        if (!IsVisible || hiding) return;
+        if (!animate)
+        {
+            hideGen++;
+            slide.BeginAnimation(TranslateTransform.YProperty, null); slide.Y = 0;
+            root.BeginAnimation(OpacityProperty, null); root.Opacity = 1;
+            Hide();
+            return;
+        }
+        hiding = true;
+        var gen = ++hideGen;
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-90, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+        root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+        var done = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+        done.Tick += (_, _) =>
+        {
+            done.Stop();
+            if (gen != hideGen) return;
+            hiding = false;
+            Hide();
+            slide.BeginAnimation(TranslateTransform.YProperty, null); slide.Y = 0;
+            root.BeginAnimation(OpacityProperty, null); root.Opacity = 1;
+        };
+        done.Start();
+    }
+
+    void CancelHide()
+    {
+        if (!hiding) return;
+        hiding = false; hideGen++;
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase() });
+        root.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase() });
     }
 
     // used by the "Preview" buttons in settings (optionally for a specific island)
     public void Preview(string? id = null)
     {
         if (!string.IsNullOrEmpty(id)) { var p = ProfileById(id); if (p != null) { active = p; builtKey = ""; } }
-        if (IsVisible) { Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; return; }
+        if (IsVisible) { CancelHide(); Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; return; }
         form.Children.Clear(); Refresh(); left = DateTime.Now; hoverId = null; ShowIsland();
     }
 
@@ -358,6 +399,7 @@ public class TopPopup : Window
         // Hovering another island's spot for a moment swaps to that island (one at a time).
         if (!overWin && hovered != null && hovered.Id != active.Id && (now - hoverSince).TotalMilliseconds >= 250 && HasIslandContent(hovered))
         {
+            CancelHide();
             active = hovered; builtKey = "";
             form.Children.Clear(); Refresh(); left = null;
             return;
@@ -366,9 +408,10 @@ public class TopPopup : Window
         if ((now - drawn).TotalSeconds >= 20) Refresh();
         var t = TimeService.Active();
         if (t != null && clock != null && bar != null) { clock.Text = Span(TimeService.Left(t)); bar.Value = (double)TimeService.Left(t) / t.DurationSec; }
+        if (hiding && (over || (IsActive && Keyboard.FocusedElement is TextBox))) { CancelHide(); left = null; return; }
         if (over || (IsActive && Keyboard.FocusedElement is TextBox)) { left = null; return; }
         left ??= now;
-        if ((now - left.Value).TotalSeconds >= active.Delay) { hoverId = null; Hide(); }
+        if ((now - left.Value).TotalSeconds >= active.Delay) { hoverId = null; HideIsland(); }
     }
 
     static string Span(int s) => $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
@@ -388,7 +431,7 @@ public class TopPopup : Window
 
     void OpenNotesPage()
     {
-        Hide();
+        HideIsland(animate: false);
         if (Application.Current.MainWindow is MainWindow mw) { mw.ShowMain(); mw.OpenNotesView(); }
     }
 
@@ -398,7 +441,7 @@ public class TopPopup : Window
         double r = Ui.R; string shape = active.Shape; double top = 12;
         root.Background = Ui.Panel; root.BorderThickness = new Thickness(0); root.Padding = new Thickness(16);
         if (shape == "pill") { root.CornerRadius = new CornerRadius(30); root.Padding = new Thickness(22, 16, 22, 16); }
-        else if (shape == "notch") { double b = Math.Max(r, 12) + 10; root.CornerRadius = new CornerRadius(0, 0, b, b); top = 0; }
+        else if (shape == "notch") { double b = Math.Max(r, 20) + 10; double t2 = Math.Max(r, 8); root.CornerRadius = new CornerRadius(t2, t2, b, b); top = 0; }
         else root.CornerRadius = new CornerRadius(r);
         root.Margin = new Thickness(18, top, 18, 22);
     }
