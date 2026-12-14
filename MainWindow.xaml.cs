@@ -186,6 +186,7 @@ public partial class MainWindow : Window
             "reminderCancel" => Done(() => TimeService.CancelReminder(data.GetProperty("id").GetInt32())),
             "reminderDelete" => Done(() => TimeService.DeleteReminder(data.GetProperty("id").GetInt32())),
             "saveSettings" => Save(data),
+            "previewIsland" => Done(() => Island?.Preview(data.TryGetProperty("id", out var iv) ? iv.GetString() : null)),
             "openUrl" => OpenUrl(data.GetProperty("url").GetString()),
             "openDataFolder" => Done(() => Process.Start(new ProcessStartInfo("explorer.exe", $"\"{Backup.DataDir}\"") { UseShellExecute = true })),
             "exportData" => ExportData(),

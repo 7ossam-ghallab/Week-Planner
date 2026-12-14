@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -152,6 +153,75 @@ public static class Toasts
     }
 }
 
+// One Dynamic Island configuration: where it sits, what it looks like, and which
+// features (sections, notes, timer, action buttons) it shows. Settings can hold many.
+public sealed class IslandProfile
+{
+    public string Id = "", Name = "", Pos = "center", Shape = "round";
+    public double Width = 440, HandleSize = 64, Delay = 2;
+    public bool Handle = true, Now = true, Next = true, Notes = true, Timer = true;
+    public bool BtnTimer = true, BtnReminder = true, BtnFast = true, BtnNote = true;
+    public bool AnyButton => BtnTimer || BtnReminder || BtnFast || BtnNote;
+}
+
+// Parses the "islands" setting; older settings without it fall back to a single island
+// built from the legacy flat island keys, so existing setups keep working unchanged.
+static class IslandProfiles
+{
+    static string sig = "";
+    static List<IslandProfile> cache = new();
+    public static List<IslandProfile> All()
+    {
+        var root = AppSettings.Load();
+        var raw = root.GetRawText();
+        if (raw == sig) return cache;
+        sig = raw;
+        var list = new List<IslandProfile>();
+        if (root.TryGetProperty("islands", out var arr) && arr.ValueKind == JsonValueKind.Array)
+        {
+            int i = 0;
+            foreach (var e in arr.EnumerateArray()) list.Add(Parse(e, i++));
+        }
+        if (list.Count == 0) list.Add(Legacy(root));
+        cache = list;
+        return cache;
+    }
+    static string Str(JsonElement e, string k, string d) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? d : d;
+    static double Num(JsonElement e, string k, double d) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : d;
+    static bool Flag(JsonElement e, string k, bool d) => e.TryGetProperty(k, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : d;
+    static IslandProfile Parse(JsonElement e, int i)
+    {
+        var p = new IslandProfile();
+        p.Id = Str(e, "id", "i" + i); p.Name = Str(e, "name", "");
+        p.Pos = Str(e, "pos", "center") is "left" or "right" ? Str(e, "pos", "center") : "center";
+        p.Shape = Str(e, "shape", "round") is "pill" or "notch" ? Str(e, "shape", "round") : "round";
+        p.Width = Math.Clamp(Num(e, "width", 440), 200, 900);
+        p.HandleSize = Math.Clamp(Num(e, "handleSize", 64), 24, 160);
+        p.Delay = Math.Clamp(Num(e, "delay", 2), 0, 30);
+        p.Handle = Flag(e, "handle", true); p.Now = Flag(e, "now", true); p.Next = Flag(e, "next", true);
+        p.Notes = Flag(e, "notes", true); p.Timer = Flag(e, "timer", true);
+        p.BtnTimer = Flag(e, "btnTimer", true); p.BtnReminder = Flag(e, "btnReminder", true);
+        p.BtnFast = Flag(e, "btnFast", true); p.BtnNote = Flag(e, "btnNote", true);
+        return p;
+    }
+    static IslandProfile Legacy(JsonElement r)
+    {
+        bool actions = Flag(r, "islandActions", true);
+        return new IslandProfile {
+            Id = "default",
+            Pos = Str(r, "islandPos", "center") is "left" or "right" ? Str(r, "islandPos", "center") : "center",
+            Shape = Str(r, "islandShape", "round") is "pill" or "notch" ? Str(r, "islandShape", "round") : "round",
+            Width = Math.Clamp(Num(r, "islandWidth", 440), 200, 900),
+            Handle = Flag(r, "islandHandle", true),
+            HandleSize = Math.Clamp(Num(r, "islandHandleSize", 64), 24, 160),
+            Delay = Math.Clamp(Num(r, "islandDelay", 2), 0, 30),
+            Now = Flag(r, "islandNow", true), Next = Flag(r, "islandNext", true),
+            Notes = Flag(r, "islandNotes", true), Timer = Flag(r, "islandTimer", true),
+            BtnTimer = actions, BtnReminder = actions, BtnFast = actions, BtnNote = actions,
+        };
+    }
+}
+
 // Drops from the top edge when the mouse rests on it; hides after a configurable delay.
 // Where it appears, its shape, width and content all come from settings (the "Top island" settings tab).
 public class TopPopup : Window
@@ -168,11 +238,13 @@ public class TopPopup : Window
     readonly Border root;
     readonly TranslateTransform slide = new();
     TextBlock? clock; ProgressBar? bar;
-    DateTime? enter, left; DateTime drawn;
+    DateTime? left; DateTime drawn;
     // Always read the current language live, so a language switch is reflected immediately.
     bool Ar => AppSettings.Lang() == "ar";
-    string builtLang = "";
-    readonly IslandHandle handle = new();
+    string builtKey = "";
+    IslandProfile active = new();
+    readonly Dictionary<string, IslandHandle> handles = new();
+    string? hoverId; DateTime hoverSince;
 
     public TopPopup()
     {
@@ -191,89 +263,110 @@ public class TopPopup : Window
         IsManipulationEnabled = true;
         ManipulationDelta += (_, e) => { if (e.DeltaManipulation.Translation.Y < -16 && IsVisible && Keyboard.FocusedElement is not TextBox) NoteForm(); };
         PreviewMouseWheel += (_, e) => { if (e.Delta > 0 && IsVisible && Keyboard.FocusedElement is not TextBox) { NoteForm(); e.Handled = true; } };
+        active = IslandProfiles.All()[0];
         var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         poll.Tick += (_, _) => Poll(); poll.Start();
     }
 
-    static double IslandWidth => AppSettings.Get("islandWidth", 440.0);
-    // A small translucent pill at the top edge shows where the island can be summoned.
-    static double HandleWidth => Math.Clamp(AppSettings.Get("islandHandleSize", 64.0), 24, 160);
-    static double HandleHeight => Math.Max(6, HandleWidth * 0.09);
-    static bool HandleOn => AppSettings.Get("popupOn", true) && AppSettings.Get("islandHandle", true);
-    // window Left (in device-independent pixels) for the chosen position
-    static double PlaceLeft(double w)
+    static double PlaceLeftFor(IslandProfile p, double w)
     {
         double sw = SystemParameters.PrimaryScreenWidth;
-        return AppSettings.Get("islandPos", "center") switch { "left" => 6, "right" => sw - w - 6, _ => (sw - w) / 2 };
+        return p.Pos switch { "left" => 6, "right" => sw - w - 6, _ => (sw - w) / 2 };
     }
-    static bool HasIslandContent() => AppSettings.Get("islandNow", true) || AppSettings.Get("islandNext", true) || AppSettings.Get("islandActions", true)
-        || (AppSettings.Get("islandTimer", true) && TimeService.Active() != null)
-        || (AppSettings.Get("islandNotes", true) && NotesService.HasIslandNotes());
+    static bool HasIslandContent(IslandProfile p) => p.Now || p.Next || p.AnyButton
+        || (p.Timer && TimeService.Active() != null)
+        || (p.Notes && NotesService.HasIslandNotes());
+    IslandProfile? ProfileById(string id) => IslandProfiles.All().FirstOrDefault(x => x.Id == id);
 
-    // Rebuilds language-dependent island chrome (action buttons, any open form) when the
-    // app language has changed since they were built.
+    // Rebuilds language-dependent island chrome (the active island's action buttons and any
+    // open form) whenever the language or the active island's buttons change.
     void SyncLang()
     {
-        var lang = AppSettings.Lang();
-        if (lang == builtLang) return;
-        builtLang = lang;
+        var all = IslandProfiles.All();
+        active = all.FirstOrDefault(x => x.Id == active.Id) ?? all[0];
+        var p = active;
+        var key = AppSettings.Lang() + "|" + p.Id + "|" + p.BtnTimer + p.BtnReminder + p.BtnFast + p.BtnNote;
+        if (key == builtKey) return;
+        builtKey = key;
         form.Children.Clear();
         actions.Children.Clear();
-        if (!AppSettings.Get("islandActions", true)) return;
-        actions.Children.Add(Ui.Btn(Ui.Stopwatch, Ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
-        actions.Children.Add(Ui.GlowBtn(Ui.Bell, Ar ? "تذكير" : "Reminder", ReminderForm));
-        actions.Children.Add(Ui.Btn("\uE945", Ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
-        actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), Ar ? "ملاحظة" : "Note", NoteForm));
+        if (p.BtnTimer) actions.Children.Add(Ui.Btn(Ui.Stopwatch, Ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
+        if (p.BtnReminder) actions.Children.Add(Ui.GlowBtn(Ui.Bell, Ar ? "تذكير" : "Reminder", ReminderForm));
+        if (p.BtnFast) actions.Children.Add(Ui.Btn("\uE945", Ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
+        if (p.BtnNote) actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), Ar ? "ملاحظة" : "Note", NoteForm));
     }
 
     void ShowIsland()
     {
-        handle.Place(0, 0, 0, false);
-        Width = IslandWidth; Left = PlaceLeft(Width); Top = 0; Show();
+        foreach (var h in handles.Values) h.Place(0, 0, 0, false);
+        Width = active.Width; Left = PlaceLeftFor(active, Width); Top = 0; Show();
         slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-90, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase() });
     }
 
-    // used by the "Preview" button in settings
-    public void Preview()
+    // used by the "Preview" buttons in settings (optionally for a specific island)
+    public void Preview(string? id = null)
     {
-        if (IsVisible) { Refresh(); Left = PlaceLeft(Width); left = DateTime.Now; return; }
-        form.Children.Clear(); Refresh(); left = DateTime.Now; enter = null; ShowIsland();
+        if (!string.IsNullOrEmpty(id)) { var p = ProfileById(id); if (p != null) { active = p; builtKey = ""; } }
+        if (IsVisible) { Refresh(); Left = PlaceLeftFor(active, Width); left = DateTime.Now; return; }
+        form.Children.Clear(); Refresh(); left = DateTime.Now; hoverId = null; ShowIsland();
     }
 
     void Poll()
     {
         GetCursorPos(out var m);
         var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
-        double k = screen.Width / SystemParameters.PrimaryScreenWidth, w = IslandWidth, l = PlaceLeft(w);
+        double k = screen.Width / SystemParameters.PrimaryScreenWidth;
         bool busy = SHQueryUserNotificationState(out var st) == 0 && st is 2 or 3 or 4;
-        double hw = HandleWidth, hh = HandleHeight, hl = l + (w - hw) / 2;
-        // The pill itself stays on top of every app whenever it is enabled; only the
-        // island dropdown is suppressed while the system reports a busy/fullscreen state.
-        handle.Place(hl, hw, hh, !IsVisible && HandleOn);
-        bool onHandle = HandleOn
-            && m.X >= screen.Left + (hl - 10) * k && m.X <= screen.Left + (hl + hw + 10) * k
-            && m.Y <= screen.Top + Math.Max(12, hh + 8) * k;
-        bool onEdge = m.Y <= screen.Top + 1 && m.X >= screen.Left + l * k && m.X <= screen.Left + (l + w) * k;
-        bool edge = !busy && (onHandle || onEdge);
+        bool popupOn = AppSettings.Get("popupOn", true);
         var now = DateTime.Now;
+        var profiles = IslandProfiles.All();
+        active = profiles.FirstOrDefault(x => x.Id == active.Id) ?? profiles[0];
+
+        // Keep one handle pill per island, synced with the configured profiles.
+        foreach (var id in handles.Keys.Where(id => profiles.All(p => p.Id != id)).ToList()) { handles[id].Close(); handles.Remove(id); }
+        foreach (var p in profiles) if (!handles.ContainsKey(p.Id)) handles[p.Id] = new IslandHandle();
+
+        IslandProfile? hovered = null;
+        foreach (var p in profiles)
+        {
+            double w = p.Width, l = PlaceLeftFor(p, w);
+            double hw = Math.Clamp(p.HandleSize, 24, 160), hh = Math.Max(6, hw * 0.09), hl = l + (w - hw) / 2;
+            // The pills stay on top of every app whenever enabled; only the dropdown is
+            // suppressed while the system reports a busy/fullscreen state.
+            handles[p.Id].Place(hl, hw, hh, !IsVisible && popupOn && p.Handle);
+            bool zone = popupOn && !busy && (
+                (p.Handle && m.X >= screen.Left + (hl - 10) * k && m.X <= screen.Left + (hl + hw + 10) * k && m.Y <= screen.Top + Math.Max(12, hh + 8) * k)
+                || (m.Y <= screen.Top + 1 && m.X >= screen.Left + l * k && m.X <= screen.Left + (l + w) * k));
+            if (zone && hovered == null) hovered = p;
+        }
+        if (hovered?.Id != hoverId) { hoverId = hovered?.Id; hoverSince = now; }
+
         if (!IsVisible)
         {
-            if (!edge || busy || GetAsyncKeyState(1) < 0 || !AppSettings.Get("popupOn", true)) { enter = null; return; }
-            enter ??= now;
-            if ((now - enter.Value).TotalMilliseconds < 250) return;
-            if (!HasIslandContent()) { enter = null; return; }
+            if (hovered == null || busy || GetAsyncKeyState(1) < 0 || !popupOn) return;
+            if ((now - hoverSince).TotalMilliseconds < 250) return;
+            if (!HasIslandContent(hovered)) return;
+            active = hovered; builtKey = "";
             form.Children.Clear(); Refresh(); left = null;
             ShowIsland();
             return;
         }
         GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle, out var r);
-        bool over = edge || (m.X >= r.L && m.X <= r.R && m.Y >= r.T && m.Y <= r.B);
+        bool overWin = m.X >= r.L && m.X <= r.R && m.Y >= r.T && m.Y <= r.B;
+        // Hovering another island's spot for a moment swaps to that island (one at a time).
+        if (!overWin && hovered != null && hovered.Id != active.Id && (now - hoverSince).TotalMilliseconds >= 250 && HasIslandContent(hovered))
+        {
+            active = hovered; builtKey = "";
+            form.Children.Clear(); Refresh(); left = null;
+            return;
+        }
+        bool over = overWin || hovered?.Id == active.Id;
         if ((now - drawn).TotalSeconds >= 20) Refresh();
         var t = TimeService.Active();
         if (t != null && clock != null && bar != null) { clock.Text = Span(TimeService.Left(t)); bar.Value = (double)TimeService.Left(t) / t.DurationSec; }
         if (over || (IsActive && Keyboard.FocusedElement is TextBox)) { left = null; return; }
         left ??= now;
-        if ((now - left.Value).TotalSeconds >= AppSettings.Get("islandDelay", 2.0)) { enter = null; Hide(); }
+        if ((now - left.Value).TotalSeconds >= active.Delay) { hoverId = null; Hide(); }
     }
 
     static string Span(int s) => $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
@@ -300,7 +393,7 @@ public class TopPopup : Window
     // shape: round = follows the radius setting, pill = capsule, notch = attached to the screen edge. The island never has a border.
     void ApplyLook()
     {
-        double r = Ui.R; string shape = AppSettings.Get("islandShape", "round"); double top = 12;
+        double r = Ui.R; string shape = active.Shape; double top = 12;
         root.Background = Ui.Panel; root.BorderThickness = new Thickness(0); root.Padding = new Thickness(16);
         if (shape == "pill") { root.CornerRadius = new CornerRadius(30); root.Padding = new Thickness(22, 16, 22, 16); }
         else if (shape == "notch") { double b = Math.Max(r, 12) + 10; root.CornerRadius = new CornerRadius(0, 0, b, b); top = 0; }
@@ -311,7 +404,7 @@ public class TopPopup : Window
     void Refresh()
     {
         drawn = DateTime.Now; SyncLang();
-        ApplyLook(); Width = IslandWidth; if (IsVisible) Left = PlaceLeft(Width);
+        ApplyLook(); Width = active.Width; if (IsVisible) Left = PlaceLeftFor(active, Width);
         FlowDirection = Ar ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         using var db = new AppDb();
         var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); int nm = (int)DateTime.Now.TimeOfDay.TotalMinutes;
@@ -333,17 +426,17 @@ public class TopPopup : Window
             if (progress != null) p.Children.Add(Ui.Bar(progress.Value, color));
             info.Children.Add(Ui.Card(p));
         }
-        if (AppSettings.Get("islandNow", true))
+        if (active.Now)
             Section(cur, Ar ? "دلوقتي" : "Now", Ar ? "مفيش حاجة دلوقتي" : "Nothing right now",
                 cur == null ? "" : $"{Clock(cur.StartMin)} – {Clock(cur.EndMin)}  |  {(Ar ? "فاضل" : "left")} {Mins(cur.EndMin - nm)}",
                 cur == null ? null : (double)(nm - cur.StartMin) / (cur.EndMin - cur.StartMin));
-        if (AppSettings.Get("islandNext", true))
+        if (active.Next)
             Section(next, Ar ? "الجاي" : "Next", Ar ? "مفيش بلوك جاي" : "No upcoming block",
                 next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(Ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
 
         // Notes flagged for the island (at most three), newest first. Clicking one opens the Notes page.
         notesBox.Children.Clear();
-        if (AppSettings.Get("islandNotes", true))
+        if (active.Notes)
         {
             foreach (var n in db.Notes.AsNoTracking().Where(x => x.Island).OrderByDescending(x => x.UpdatedAt).Take(NotesService.IslandMax).ToList())
             {
@@ -364,7 +457,7 @@ public class TopPopup : Window
         }
 
         timerBox.Children.Clear(); clock = null; bar = null;
-        if (!AppSettings.Get("islandTimer", true)) return;
+        if (!active.Timer) return;
         var t = TimeService.Active(); if (t == null) return;
         var box = new StackPanel();
         if (t.Title != "") box.Children.Add(Ui.Text(t.Title, 12, Ui.Dim));
