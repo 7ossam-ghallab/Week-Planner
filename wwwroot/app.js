@@ -33,10 +33,10 @@ const I18N = {
 };
 const EN_TYPES = { 'دراسة':'Study', 'شغل':'Work', 'رياضة':'Exercise', 'راحة':'Rest' };
 Object.assign(I18N.ar, { alertsOn:'التنبيهات', leadMin:'التنبيه قبل المعاد بـ', repeat:'تكرار تنبيه الفوات', sound:'الصوت', balloon:'إشعار ويندوز كمان', testAlert:'جرّب التنبيه', testY:'الأصفر', testR:'الأحمر',
-  blkEdit:'تفاصيل البلوك', blkType:'النوع', blkStatus:'الحالة', blkStart:'من', blkEnd:'إلى', blkNotes:'ملاحظات', stPlanned:'مخطط', stDoing:'شغّال', stDone:'خلص', stCancelled:'اتلغى',
+  blkEdit:'تفاصيل البلوك', blkType:'النوع', blkSub:'تصنيف فرعي', subNone:'بدون تصنيف فرعي', tpSubs:'تصنيفات فرعية', addSub:'ضيف', subNamePh:'اسم التصنيف الفرعي…', subSaveFirst:'احفظ النوع الأول وبعدين ضيف التصنيفات الفرعية.', subUsed:'التصنيف الفرعي ده مستخدم في بلوكس، انقلها الأول', blkStatus:'الحالة', blkStart:'من', blkEnd:'إلى', blkNotes:'ملاحظات', stPlanned:'مخطط', stDoing:'شغّال', stDone:'خلص', stCancelled:'اتلغى',
   undone:'تم التراجع', redone:'تمت الإعادة', timeBad:'النهاية لازم تكون بعد البداية', busy:'مشغول', untitled:'موعد', sBlocks:'البلوكس', sDone:'خلصت', sUpcoming:'الجاي', sNext:'الأقرب', blkWord:'بلوك', apptWord:'موعد', noteIcon:'فيه ملاحظات' });
 Object.assign(I18N.en, { alertsOn:'Alerts', leadMin:'Warn before appointment', repeat:'Repeat missed alert', sound:'Sound', balloon:'Also Windows notification', testAlert:'Test alert', testY:'Yellow', testR:'Red',
-  blkEdit:'Block details', blkType:'Type', blkStatus:'Status', blkStart:'From', blkEnd:'To', blkNotes:'Notes', stPlanned:'Planned', stDoing:'In progress', stDone:'Done', stCancelled:'Cancelled',
+  blkEdit:'Block details', blkType:'Type', blkSub:'Subcategory', subNone:'None', tpSubs:'Subcategories', addSub:'Add', subNamePh:'Subcategory name…', subSaveFirst:'Save the type first, then add subcategories.', subUsed:'This subcategory is used by blocks. Move them first', blkStatus:'Status', blkStart:'From', blkEnd:'To', blkNotes:'Notes', stPlanned:'Planned', stDoing:'In progress', stDone:'Done', stCancelled:'Cancelled',
   undone:'Undone', redone:'Redone', timeBad:'End must be after start', busy:'Busy', untitled:'Appointment', sBlocks:'Blocks', sDone:'done', sUpcoming:'Upcoming', sNext:'Next', blkWord:'blocks', apptWord:'appts', noteIcon:'Has notes' });
 Object.assign(I18N.ar, { previewIsland:'جرّب الجزيرة الآن', cont:'كمّل', sq:'حادة', sizeXL:'كبير جدًا', cData:'البيانات', cIsland:'الجزيرة العلوية', cAlerts:'التنبيهات',
   islandPos:'مكان الظهور', pCenter:'الوسط', pLeft:'الشمال', pRight:'اليمين', islandShape:'الشكل', shRound:'حسب الاستدارة', shPill:'كبسولة', shNotch:'ملتصقة بالحافة',
@@ -56,7 +56,7 @@ Object.assign(I18N.en, { previewIsland:'Preview island', cont:'Continue', sq:'Sh
   importAsk:'Import will replace all current data (an automatic backup is saved first). Continue?', exported:'Exported', imported:'Imported', importBad:'This file is not a valid backup', noNotes:'No notes', blkDate:'Date', blkLen:'Length', blkAppts:'Appointments in this block', edit:'Edit' });
 Object.assign(I18N.ar, {
   statsWeekly:'أسبوعي', statsMonthly:'شهري', statsCustom:'مخصص', statsFrom:'من', statsTo:'إلى', statsApply:'تطبيق',
-  stDaily:'النشاط اليومي', stByType:'التوزيع حسب النوع', stWeekday:'حسب أيام الأسبوع', stHours:'حسب ساعات اليوم',
+  stDaily:'النشاط اليومي', stByType:'التوزيع حسب النوع', stBySub:'التوزيع حسب التصنيف الفرعي', noSubsData:'مفيش بلوكس بتصنيفات فرعية في الفترة دي', stWeekday:'حسب أيام الأسبوع', stHours:'حسب ساعات اليوم',
   stTotalTime:'إجمالي الوقت المخطط', stDoneTime:'وقت مكتمل', stBlockCount:'عدد البلوكس', stDoneCount:'مكتملة', stFocus:'وقت التركيز',
   stAppts:'المواعيد', stAttended:'حضرت', stMissed:'فاتت', stSkipped:'فاتتني', stPending:'مستنية', stCompletion:'نسبة الإنجاز',
   stAvgDay:'متوسط اليوم', stBusiest:'أكثر يوم انشغالًا', stStreak:'أيام متتابعة', stNoData:'مفيش بيانات في الفترة دي', stDayDetail:'تفاصيل اليوم',
@@ -69,7 +69,7 @@ Object.assign(I18N.ar, {
 });
 Object.assign(I18N.en, {
   statsWeekly:'Weekly', statsMonthly:'Monthly', statsCustom:'Custom', statsFrom:'From', statsTo:'To', statsApply:'Apply',
-  stDaily:'Daily activity', stByType:'Breakdown by type', stWeekday:'By weekday', stHours:'By hour of day',
+  stDaily:'Daily activity', stByType:'Breakdown by type', stBySub:'Breakdown by subcategory', noSubsData:'No blocks with subcategories in this period', stWeekday:'By weekday', stHours:'By hour of day',
   stTotalTime:'Planned time', stDoneTime:'Done time', stBlockCount:'Blocks', stDoneCount:'Completed', stFocus:'Focus time',
   stAppts:'Appointments', stAttended:'Attended', stMissed:'Missed', stSkipped:'Skipped', stPending:'Pending', stCompletion:'Completion rate',
   stAvgDay:'Daily average', stBusiest:'Busiest day', stStreak:'Active streak', stNoData:'No data in this period', stDayDetail:'Day details',
@@ -84,6 +84,10 @@ const T = () => I18N[S.lang], t = k => T()[k] ?? k;
 const hexRgb = h => { const v = h.replace('#',''); return `${parseInt(v.slice(0,2),16)}, ${parseInt(v.slice(2,4),16)}, ${parseInt(v.slice(4,6),16)}`; };
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const tname = tp => esc((S.lang === 'en' && EN_TYPES[tp.name]) || tp.name);
+// Subcategories of a type, and a block's subcategory name ('' when none).
+const subsOf = typeId => subs.filter(s => s.typeId === typeId);
+const subNameOf = b => { const s = b?.subId ? subs.find(x => x.id === b.subId) : null; return s && s.typeId === b.typeId ? esc(s.name) : ''; };
+const blkLabel = b => { const sn = subNameOf(b); return tname(tmap[b.typeId] || { name: '?' }) + (sn ? ' · ' + sn : ''); };
 const isTime = () => view === 'timers' || view === 'reminders';
 const isPage = () => isTime() || view === 'stats' || view === 'notes';
 function ask(msg, yes = 'del'){ const d = $('cfDlg'); $('cfMsg').textContent = msg; $('cfYes').textContent = t(yes); $('cfYes').className = yes === 'del' ? 'danger' : 'pri'; d.returnValue = ''; d.showModal(); return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'y'), { once: true })); }
@@ -125,7 +129,7 @@ function toast(k){ const el = $('toast'); el.textContent = t(k); el.classList.ad
 function $(id){ return document.getElementById(id); }
 const loc = () => S.lang === 'ar' ? 'ar-EG' : 'en-US';
 
-let view = 'week', current = new Date(), types = [], blocks = [], events = [], tmap = {}, drag = null, R = null;
+let view = 'week', current = new Date(), types = [], subs = [], blocks = [], events = [], tmap = {}, drag = null, R = null;
 const overlaps = (date, s, e, ignore) => blocks.some(b => b.id !== ignore && b.date === date && s < b.endMin && e > b.startMin);
 
 function rangeOf(){
@@ -272,7 +276,7 @@ async function load(){
   if (view === 'notes') { applyStatic(); return loadNotes(); }
   R = rangeOf();
   const r = await call('getRange', { start: iso(R.fs), end: iso(R.fe) });
-  types = r.types; blocks = r.blocks; events = r.events; tmap = Object.fromEntries(types.map(x => [x.id, x]));
+  types = r.types; subs = r.subs || []; blocks = r.blocks; events = r.events; tmap = Object.fromEntries(types.map(x => [x.id, x]));
   blocks.forEach(b => tmap[b.typeId] ??= { id: b.typeId, name: '?', color: '#888888' });
   draw();
 }
@@ -299,7 +303,7 @@ function blockHtml(b){
   const widthPx = (b.endMin - b.startMin) / 60 * HOUR_PX;
   let blkTip = '';
   if (widthPx < 170) {
-    const lines = [tname(tp), new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)),
+    const lines = [blkLabel(b), new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)),
       `${fmt(b.startMin)} – ${fmt(b.endMin)} · ${hrs(b.endMin - b.startMin)} ${t('h')}`, t('st' + st)];
     es.forEach(x => lines.push(`• ${x.title || t('untitled')} · ${fmt(x.timeMin)} – ${fmt(x.timeMin + x.durationMin)} · ${evWord(x.status)}`));
     if (b.notes) { const d = document.createElement('div'); d.innerHTML = noteToHtml(b.notes); const snip = d.textContent.replace(/\s+/g, ' ').trim();
@@ -307,7 +311,7 @@ function blockHtml(b){
     blkTip = ` data-tip="${esc(lines.join('\n'))}"`;
   }
   return labels + `<div class="block ${st}" data-id="${b.id}"${blkTip} style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${widthPx}px;background:var(--block-color)">
-    <i class="h l" data-h="l"></i><span class="n">${icon}<span class="block-type-icon">${ic(tp.icon || 'calendar-clock')}</span>${tname(tp)}${b.notes ? ` <span class="note" title="${t('noteIcon')}">${ic('sticky-note')}</span>` : ''}</span><small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small>${evs}<i class="h r" data-h="r"></i>
+    <i class="h l" data-h="l"></i><span class="n">${icon}<span class="block-type-icon">${ic(tp.icon || 'calendar-clock')}</span>${blkLabel(b)}${b.notes ? ` <span class="note" title="${t('noteIcon')}">${ic('sticky-note')}</span>` : ''}</span><small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small>${evs}<i class="h r" data-h="r"></i>
     <button class="add" title="${t('addEv')}">${ic('plus')}</button><button class="del" title="${t('del')}">${ic('x')}</button><button class="done" title="${t('stDone')}">${ic('check')}</button></div>`;
 }
 
@@ -402,7 +406,7 @@ function extraCards(bs, es){
   const later = (d, m) => d > nd || (d === nd && m > nm), open = b => b.status !== 'Done' && b.status !== 'Cancelled';
   const upB = bs.filter(b => open(b) && later(b.date, b.startMin));
   const upE = es.filter(e => (e.status === 'Pending' || e.status === 'Warned') && bm[e.blockId] && later(bm[e.blockId].date, e.timeMin));
-  const cand = [...upB.map(b => ({ d: b.date, m: b.startMin, n: tname(tmap[b.typeId]) })), ...upE.map(e => ({ d: bm[e.blockId].date, m: e.timeMin, n: esc(e.title || t('untitled')) }))]
+  const cand = [...upB.map(b => ({ d: b.date, m: b.startMin, n: blkLabel(b) })), ...upE.map(e => ({ d: bm[e.blockId].date, m: e.timeMin, n: esc(e.title || t('untitled')) }))]
     .sort((a, c) => a.d.localeCompare(c.d) || a.m - c.m);
   const nx = cand[0], lbl = nx ? `${nx.n} · ${new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short' }).format(parseIso(nx.d))} ${fmt(nx.m)}` : '';
   return `<div class="sc"><span>${t('sBlocks')}</span><b>${bs.length}</b><em>${bs.filter(b => b.status === 'Done').length} ${t('sDone')}</em></div>`
@@ -416,7 +420,9 @@ function drawStats(){
   const cnt = ss => es.filter(e => ss.includes(e.status)).length;
   $('stats').innerHTML = `<div class="sc big"><span>${t({ week:'stW', month:'stM', year:'stY' }[view])}</span><b>${hrs(total)} ${t('h')}</b><em>${bs.filter(b => b.status === 'Done').length} / ${bs.length} ${t('stDoneCount')}</em></div>` + extraCards(bs, es)
     + types.map(x => { const m = sum[x.id] || 0;
-      return `<div class="sc" style="--stat-fill:${x.color}"><span>${ic(x.icon || 'calendar-clock')} ${tname(x)}</span><b>${hrs(m)} ${t('h')}</b><div class="bar"><u style="width:${total ? m/total*100 : 0}%;background:${x.color}"></u></div></div>`; }).join('')
+      const subLines = subsOf(x.id).map(s => { const sm = bs.filter(b => b.subId === s.id).reduce((a, b) => a + b.endMin - b.startMin, 0);
+        return sm ? `<div class="subline"><span>${esc(s.name)}</span><b>${hrs(sm)} ${t('h')}</b></div>` : ''; }).join('');
+      return `<div class="sc" style="--stat-fill:${x.color}"><span>${ic(x.icon || 'calendar-clock')} ${tname(x)}</span><b>${hrs(m)} ${t('h')}</b><div class="bar"><u style="width:${total ? m/total*100 : 0}%;background:${x.color}"></u></div>${subLines}</div>`; }).join('')
     + `<div class="sc"><span>${t('appts')}</span><div class="cnts">${[[['Confirmed'],'Confirmed','ok'],[['Missed'],'Missed','missed'],[['Skipped'],'Skipped','skipped'],[['Pending','Warned'],'Pending','pend']]
       .map(([ss, c, k]) => `<em><i class="dot ${c}"></i>${cnt(ss)} ${t(k)}</em>`).join('')}</div></div>`;
 }
@@ -467,7 +473,7 @@ let tpCtx = null;
 function openTp(tp){
   tpCtx = tp; $('tpH').textContent = t(tp ? 'tpEdit' : 'tpNew');
   $('tpName').value = tp ? tp.name : ''; $('tpColor').value = tp ? tp.color : '#5B8DEF'; $('tpColorValue').textContent = $('tpColor').value.toUpperCase();
-  selectedTypeIcon = tp?.icon || 'calendar-clock'; drawTypeIcons(); $('tpDel').style.display = tp ? '' : 'none'; $('tpDlg').showModal();
+  selectedTypeIcon = tp?.icon || 'calendar-clock'; drawTypeIcons(); $('tpDel').style.display = tp ? '' : 'none'; renderTpSubs(); $('tpDlg').showModal();
 }
 $('lib').addEventListener('click', e => {
   if (e.target.closest('.addtype')) return openTp(null);
@@ -485,6 +491,34 @@ $('tpSave').onclick = async () => {
 };
 $('tpDel').onclick = async () => { if (!await askDel()) return; if (!(await call('deleteType', { id: tpCtx.id }))) return toast('typeUsed'); $('tpDlg').close(); load(); };
 
+// Subcategories of the type being edited: add, rename (edit the field), delete.
+function renderTpSubs(){
+  const has = !!tpCtx, list = has ? subsOf(tpCtx.id) : [];
+  $('tpSubHint').style.display = has ? 'none' : '';
+  $('tpSubHint').textContent = t('subSaveFirst');
+  $('tpSubAddRow').style.display = has ? '' : 'none';
+  $('tpSubName').placeholder = t('subNamePh');
+  $('tpSubs').innerHTML = list.map(s => `<div class="tp-sub-row"><input data-sub="${s.id}" value="${esc(s.name)}" dir="auto"><button type="button" class="tp-sub-del" data-subdel="${s.id}" title="${t('del')}">${ic('trash-2')}</button></div>`).join('');
+}
+async function refreshTpSubs(){ await load(); if (tpCtx) tpCtx = tmap[tpCtx.id] || tpCtx; renderTpSubs(); }
+$('tpSubAdd').onclick = async () => {
+  if (!tpCtx) return; const name = $('tpSubName').value.trim(); if (!name) return;
+  await call('saveSubcategory', { id: 0, typeId: tpCtx.id, name }); $('tpSubName').value = ''; await refreshTpSubs(); $('tpSubName').focus();
+};
+$('tpSubName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('tpSubAdd').click(); } });
+$('tpSubs').addEventListener('change', async e => {
+  const inp = e.target.closest('input[data-sub]'); if (!inp) return;
+  const cur = subs.find(s => s.id === +inp.dataset.sub), name = inp.value.trim();
+  if (!cur || !name || name === cur.name) { if (cur) inp.value = cur.name; return; }
+  await call('saveSubcategory', { id: cur.id, typeId: cur.typeId, name }); await refreshTpSubs();
+});
+$('tpSubs').addEventListener('click', async e => {
+  const b = e.target.closest('[data-subdel]'); if (!b) return;
+  if (!await askDel()) return;
+  if (!(await call('deleteSubcategory', { id: +b.dataset.subdel }))) return toast('subUsed');
+  await refreshTpSubs();
+});
+
 // ---- Drop onto timeline ----
 grid.addEventListener('dragover', e => { const tr = e.target.closest('.track'); if (tr && !tr.closest('.head')) { e.preventDefault(); tr.classList.add('over'); } });
 grid.addEventListener('dragleave', e => { const tr = e.target.closest('.track'); if (tr) tr.classList.remove('over'); });
@@ -496,6 +530,9 @@ grid.addEventListener('drop', async e => {
   const s = clamp(snap((e.clientX - track.getBoundingClientRect().left) / HOUR_PX * 60), MIN0, MIN1 - len);
   if (overlaps(date, s, s + len)) return toast('clash');
   const nb = await call('addBlock', { typeId, date, startMin: s, endMin: s + len }); await load(); record(nb.id, null, snapshot(nb.id));
+  // Dropping a block opens its dialog right away, so a subcategory and/or note can be set immediately.
+  const fresh = blocks.find(x => x.id === nb.id);
+  if (fresh) { openBlk(fresh); editBlk(); }
 });
 
 // ---- Move / resize ----
@@ -645,7 +682,7 @@ function showBlkView(b){
   const tp = tmap[b.typeId], st = b.status || 'Planned', es = events.filter(x => x.blockId === b.id).sort((a, c) => a.timeMin - c.timeMin);
   const notes = noteToHtml(b.notes), cell = (k, v) => `<div class="bv-cell"><small>${t(k)}</small><b>${v}</b></div>`;
   const pill = { Doing: 'Running', Done: 'Done' }[st] || '';
-  $('blkView').innerHTML = `<div class="bv-type"><div class="bv-dot" style="background:${tp.color}">${ic(tp.icon || 'calendar-clock')}</div><div><div class="bv-name">${tname(tp)}</div><span class="pill ${pill}">${t('st' + st)}</span></div></div>`
+  $('blkView').innerHTML = `<div class="bv-type"><div class="bv-dot" style="background:${tp.color}">${ic(tp.icon || 'calendar-clock')}</div><div><div class="bv-name">${blkLabel(b)}</div><span class="pill ${pill}">${t('st' + st)}</span></div></div>`
     + `<div class="bv-meta">${cell('blkDate', new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)))}${cell('blkLen', `${hrs(b.endMin - b.startMin)} ${t('h')}`)}${cell('blkStart', fmt(b.startMin))}${cell('blkEnd', fmt(b.endMin))}</div>`
     + (es.length ? `<h4>${t('blkAppts')}</h4><div class="bv-evs">${es.map(x => `<div class="bv-ev"><i class="dot ${x.status}"></i>${esc(x.title || t('untitled'))} · ${fmt(x.timeMin)} – ${fmt(x.timeMin + x.durationMin)}</div>`).join('')}</div>` : '')
     + `<h4>${t('blkNotes')}</h4><div class="notes${notes ? '' : ' empty'}" dir="auto">${notes || t('noNotes')}</div>`;
@@ -655,9 +692,17 @@ function setBlkMode(edit){
   $('blkForm').style.display = edit ? '' : 'none';
 }
 function openBlk(b){ blkCtx = b; showBlkView(b); setBlkMode(false); $('blkDlg').showModal(); }
+// Rebuild the subcategory options for the currently selected type (row hidden when the type has none).
+function fillBlkSubs(subId){
+  const list = subsOf(+$('blkType').value);
+  $('blkSubRow').style.display = list.length ? '' : 'none';
+  $('blkSub').innerHTML = `<option value="0">${t('subNone')}</option>` + list.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('blkSub').value = list.some(s => s.id === subId) ? String(subId) : '0';
+}
+$('blkType').addEventListener('change', () => fillBlkSubs(0));
 function editBlk(){
   const b = blkCtx;
-  $('blkType').innerHTML = types.map(x => `<option value="${x.id}">${tname(x)}</option>`).join(''); $('blkType').value = b.typeId;
+  $('blkType').innerHTML = types.map(x => `<option value="${x.id}">${tname(x)}</option>`).join(''); $('blkType').value = b.typeId; fillBlkSubs(b.subId || 0);
   $('blkStatus').innerHTML = ['Planned', 'Doing', 'Done', 'Cancelled'].map(s => `<option value="${s}">${t('st' + s)}</option>`).join(''); $('blkStatus').value = b.status || 'Planned';
   $('blkStart').value = hhmm(b.startMin); $('blkEnd').value = hhmm(Math.min(b.endMin, 1439));
   blkRte ??= makeRte($('blkRte')); blkRte.repaint(); blkRte.set(b.notes || '');
@@ -674,7 +719,7 @@ $('blkSave').onclick = async () => {
   if (overlaps(b.date, s, e, b.id)) return toast('clash2');
   if (e - s !== b.endMin - b.startMin && events.some(x => x.blockId === b.id && (x.timeMin < s || x.timeMin + x.durationMin > e))) return toast('evOut');
   const before = snapshot(b.id);
-  await call('updateBlock', { id: b.id, date: b.date, startMin: s, endMin: e, typeId: +$('blkType').value, status: $('blkStatus').value, notes: blkRte.get() });
+  await call('updateBlock', { id: b.id, date: b.date, startMin: s, endMin: e, typeId: +$('blkType').value, subId: +$('blkSub').value, status: $('blkStatus').value, notes: blkRte.get() });
   await load(); record(b.id, before, snapshot(b.id));
   const nb = blocks.find(x => x.id === b.id); if (!nb) return $('blkDlg').close();
   blkCtx = nb; showBlkView(nb); setBlkMode(false);

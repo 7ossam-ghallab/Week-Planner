@@ -54,6 +54,7 @@
   <div class="chart-grid">
     <section class="card chart-card wide"><h3 data-i18n="stDaily"></h3><div id="stDaily" class="chart-scroll"></div></section>
     <section class="card chart-card"><h3 data-i18n="stByType"></h3><div id="stTypes"></div></section>
+    <section class="card chart-card"><h3 data-i18n="stBySub"></h3><div id="stSubs"></div></section>
     <section class="card chart-card"><h3 data-i18n="stWeekday"></h3><div id="stWeekday" class="chart-scroll"></div></section>
     <section class="card chart-card"><h3 data-i18n="stHours"></h3><div id="stHours" class="chart-scroll"></div></section>
   </div>
@@ -89,6 +90,7 @@
   <div id="blkForm" style="display:none">
     <h3 data-i18n="blkEdit"></h3>
     <div class="two"><label><span data-i18n="blkType"></span><select id="blkType"></select></label><label><span data-i18n="blkStatus"></span><select id="blkStatus"></select></label></div>
+    <div class="field" id="blkSubRow"><label><span data-i18n="blkSub"></span><select id="blkSub"></select></label></div>
     <div class="two"><label><span data-i18n="blkStart"></span><input id="blkStart" type="time"></label><label><span data-i18n="blkEnd"></span><input id="blkEnd" type="time"></label></div>
     <div class="field"><span class="hint" data-i18n="blkNotes"></span><div id="blkRte"></div></div>
     <div class="btns"><button id="blkDel" data-i18n="del"></button><button id="blkCancel" data-i18n="cancel"></button><button id="blkSave" class="pri" data-i18n="save"></button></div>
@@ -100,6 +102,9 @@
   <label><span data-i18n="tpName"></span><input id="tpName"></label>
   <label class="color-field"><span data-i18n="tpColor"></span><div class="color-control"><input id="tpColor" type="color"><output id="tpColorValue">#5B8DEF</output></div></label>
   <label><span data-i18n="tpIcon">Icon</span></label><div id="tpIcons" class="icon-picker"></div>
+  <label><span data-i18n="tpSubs"></span></label><div id="tpSubs"></div>
+  <div id="tpSubAddRow"><input id="tpSubName"><button type="button" id="tpSubAdd" class="pri" data-i18n="addSub"></button></div>
+  <p class="hint" id="tpSubHint" style="display:none"></p>
   <div class="btns"><button id="tpDel" data-i18n="del"></button><button id="tpCancel" data-i18n="cancel"></button><button id="tpSave" class="pri" data-i18n="save"></button></div>
 </dialog>
 <dialog id="setDlg">

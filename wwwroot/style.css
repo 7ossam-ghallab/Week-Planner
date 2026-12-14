@@ -249,6 +249,14 @@ textarea{min-height:90px;resize:vertical}
 .icon-picker{display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:7px;margin:8px 0 14px}
 .icon-choice{height:38px;padding:8px;display:grid;place-items:center;border-radius:var(--r-sm);background:var(--field)}.icon-choice .ic{width:18px;height:18px}
 .icon-choice.on{color:var(--accent);background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),0 0 12px var(--accent-soft)}
+.tp-sub-row{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.tp-sub-row input{flex:1;min-width:0;margin:0}
+.tp-sub-del{width:32px;height:32px;padding:0;display:grid;place-items:center;flex:none;color:var(--dim)}
+.tp-sub-del:hover{color:#e5484d}
+#tpSubAddRow{display:flex;gap:8px;margin:2px 0 14px}
+#tpSubAddRow input{flex:1;min-width:0;margin:0}
+#tpSubAddRow button{flex:none}
+#blkSubRow{margin-bottom:12px}
 
 /* ---- dialogs (no transform/filter on <dialog>: pickers inside are position:fixed) ---- */
 dialog{position:fixed;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--r-lg);padding:25px;min-width:360px;max-height:85vh;overflow:auto;
@@ -475,6 +483,14 @@ dialog .hint{display:block;margin:-6px 0 12px}
 .tdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:8px;vertical-align:-1px;flex:none}
 .tbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .tbar u{display:block;height:100%;border-radius:4px;min-width:2px}
+.substat{margin-bottom:12px}
+.substat-h{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:5px}
+.substat-h i{width:10px;height:10px;border-radius:3px;flex:none}
+.substat-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.substat-h b{font-size:13px;white-space:nowrap}
+.substat-h em{font-style:normal;font-size:11px;color:var(--dim);white-space:nowrap}
+.sc .subline{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:11px;color:var(--dim)}
+.sc .subline b{display:inline;font-size:11px;font-weight:650;color:var(--text);letter-spacing:0;margin:0}
 
 .day-detail{margin:0 0 16px;padding:18px 20px}
 .day-detail-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
