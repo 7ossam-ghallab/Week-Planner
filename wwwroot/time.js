@@ -1,0 +1,55 @@
+// ---- Timers & reminders tabs ----
+let TM = { timers: [], logs: [], reminders: [] };
+const L2 = (a, e) => S.lang === 'ar' ? a : e;
+const active = () => TM.timers.find(x => x.status === 'Running' || x.status === 'Paused');
+const leftSec = x => x.status === 'Running' ? Math.max(0, Math.ceil((x.endsAt - Date.now()) / 1000)) : x.remainingSec;
+const dur = s => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+const when = ms => new Date(ms).toLocaleString(loc(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: S.timeFmt !== '24' });
+async function loadTime(){ TM = await call('getTime'); drawTime(); }
+async function act(action, data){ await call(action, data); loadTime(); }
+const btn = (a, id, icon, text, cls = '') => `<button class="${cls}" data-a="${a}" data-id="${id}">${ic(icon)}${text}</button>`;
+
+function drawTime(){
+  const a = active();
+  $('tmChip').style.display = a ? '' : 'none';
+  document.querySelectorAll('[data-ar]').forEach(el => el[el.tagName === 'INPUT' ? 'placeholder' : 'textContent'] = L2(el.dataset.ar, el.dataset.en));
+  $('tmActive').innerHTML = `<div class="ring" style="--p:${a ? leftSec(a) / a.durationSec * 100 : 0}"><div><b class="clk" dir="ltr">${dur(a ? leftSec(a) : 0)}</b><small>${a ? esc(a.title) : L2('مفيش تايمر شغال', 'No timer running')}</small></div></div>`
+    + (a ? `<div class="seg">${a.status === 'Running' ? btn('timerPause', a.id, 'pause', L2('إيقاف مؤقت', 'Pause')) : btn('timerResume', a.id, 'play', L2('كمّل', 'Resume'), 'pri')}${btn('timerStop', a.id, 'square', L2('إنهاء', 'Stop'))}</div>` : '');
+  const today = iso(new Date()), week = iso(weekStart(new Date()));
+  const focus = from => Math.round(TM.timers.filter(x => iso(new Date(x.createdAt)) >= from).reduce((n, x) => n + x.durationSec - leftSec(x), 0) / 60);
+  const stat = (l, v) => `<div class="sc"><span>${l}</span><b>${v}</b></div>`;
+  $('tmStats').innerHTML = stat(L2('تركيز النهاردة', 'Focus today'), `${focus(today)} ${t('min')}`) + stat(L2('تركيز الأسبوع', 'This week'), `${focus(week)} ${t('min')}`) + stat(L2('تايمرز كملت', 'Completed'), TM.timers.filter(x => x.status === 'Done').length);
+  const names = { Start: L2('بدأ', 'Started'), Pause: L2('وقف مؤقت', 'Paused'), Resume: L2('كمّل', 'Resumed'), Stop: L2('اتقفل', 'Stopped'), Done: L2('خلص', 'Done') };
+  const state = { Running: names.Start, Paused: names.Pause, Stopped: names.Stop, Done: names.Done };
+  const opened = new Set([...document.querySelectorAll('#tmList details[open]')].map(d => d.dataset.id));
+  $('tmList').innerHTML = TM.timers.map(x => `<details class="item" data-id="${x.id}" ${opened.has(String(x.id)) ? 'open' : ''}><summary>${ic('timer')}<span class="grow">${esc(x.title || L2('تايمر', 'Timer'))}<small>${when(x.createdAt)} · ${Math.round(x.durationSec / 60)} ${t('min')}</small></span><em class="pill ${x.status}">${state[x.status]}</em></summary>${TM.logs.filter(l => l.timerId === x.id).map(l => `<div class="hint">${names[l.action]} · ${when(l.at)} · ${L2('فاضل', 'left')} ${dur(l.remainingSec)}</div>`).join('')}</details>`).join('') || `<p class="hint">${L2('ابدأ أول تايمر وهيظهر هنا', 'Start a timer and it shows up here')}</p>`;
+  const row = r => `<div class="item">${ic(r.kind === 'Fast' ? 'timer' : 'bell')}<span class="grow">${esc(r.title || L2('تذكير', 'Reminder'))}<small>${when(r.dueAt)}</small></span>${r.status === 'Pending' ? btn('reminderDone', r.id, 'check', L2('خلصت', 'Done'), 'ok') + btn('reminderCancel', r.id, 'trash-2', '', 'danger') : `<em class="pill Done">${names.Done}</em>`}</div>`;
+  const list = (title, rows) => rows.length ? `<h3>${title}</h3>${rows.map(row).join('')}` : '';
+  $('rmList').innerHTML = list(L2('الجاية', 'Upcoming'), TM.reminders.filter(r => r.status === 'Pending')) + list(L2('اللي فاتت', 'Past'), TM.reminders.filter(r => r.status === 'Done').reverse())
+    || `<p class="hint">${L2('مفيش تذكيرات لسه', 'No reminders yet')}</p>`;
+}
+setInterval(() => {
+  const a = active(); if (!a) return;
+  document.querySelectorAll('.clk, #tmChip').forEach(el => el.textContent = dur(leftSec(a)));
+  const r = document.querySelector('.ring'); if (r) r.style.setProperty('--p', leftSec(a) / a.durationSec * 100);
+}, 250);
+for (const id of ['timersView', 'remView']) $(id).addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  if (b.dataset.a === 'reminderCancel' && !await ask(L2('تمسح التذكير ده؟', 'Delete this reminder?'))) return;
+  act(b.dataset.a, { id: +b.dataset.id });
+});
+$('tmPresets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('tmMin').value = b.textContent; });
+$('tmStart').onclick = () => { const minutes = Math.floor(+$('tmMin').value); if (minutes > 0 && minutes <= 1440) { act('timerStart', { title: $('tmTitle').value.trim(), minutes }); $('tmTitle').value = ''; } };
+let fast = false;
+$('rmKind').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; fast = b.dataset.kind === 'fast';
+  $('rmKind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); $('rmDateBox').style.display = fast ? 'none' : ''; $('rmFastBox').style.display = fast ? '' : 'none'; });
+$('rmPresets').addEventListener('click', e => { const b = e.target.closest('button'); if (b) $('rmMin').value = b.textContent; });
+const soon = new Date(Date.now() + 30 * 60000);
+$('rmDay').value = $('rmDay').min = iso(soon); $('rmTime').value = `${pad(soon.getHours())}:${pad(soon.getMinutes())}`;
+$('rmAdd').onclick = () => {
+  const m = Math.floor(+$('rmMin').value), dueAt = fast ? Date.now() + m * 60000 : new Date(`${$('rmDay').value}T${$('rmTime').value}`).getTime();
+  if (!(dueAt > Date.now()) || (fast && m > 1440)) return $(fast ? 'rmMin' : 'rmDay').focus();
+  act('reminderAdd', { title: $('rmTitle').value.trim(), dueAt, fast }); $('rmTitle').value = '';
+};
+$('tmChip').onclick = () => { view = 'timers'; load(); };
+if (wv) init().then(loadTime);

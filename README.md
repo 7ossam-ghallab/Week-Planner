@@ -1,0 +1,42 @@
+# WeekPlanner
+
+A local-first weekly planner for Windows: plan your time in blocks, get real alarms for timers and reminders, keep notes, and see where your time goes — in English (LTR) or Arabic (RTL).
+
+![Week view](screenshots/week.png)
+
+## Screenshots
+
+Dummy data, Space theme.
+
+| | |
+|---|---|
+| ![Month view](screenshots/month.png) | ![Statistics](screenshots/stats.png) |
+| Month view | Statistics page |
+| ![Notes](screenshots/notes.png) | ![Timers and reminders](screenshots/timers.png) |
+| Notes | Timers & reminders |
+| ![Top island](screenshots/island.png) | |
+| Dynamic Island (hover the top-edge handle) | |
+
+## Tech stack
+
+- **C# / .NET 8 + WPF** desktop shell (tray, windows, Dynamic Island)
+- **WebView2** host with a dependency-free HTML/CSS/vanilla-JS frontend
+- **SQLite via EF Core 8** — all data stays local in `%APPDATA%\WeekPlanner` (`data.db`, `settings.json`)
+- Native looping alarm sounds (generated WAV), Windows notifications
+
+## Features
+
+- **Planning** — week / month / year views, color-coded time blocks, appointments inside blocks
+- **Timers & reminders** — full-screen alarm windows with looping sound, snooze and stop; quick controls from the top Dynamic Island (hover handle, swipe up for a quick note)
+- **Notes** — rich-text editor, search, pinning; quick-add via the island
+- **Statistics** — weekly/monthly/custom ranges, interactive charts, completion and appointment breakdowns, plus per-day totals in the calendar
+- **Appearance** — Dark, Light, and Space (black sky with drifting stars and shooting stars) themes; accent colors, corner roundness, 12/24-hour clock; full Arabic RTL and English LTR layouts
+
+## Build & run
+
+```powershell
+dotnet build
+dotnet run
+```
+
+Backup, export, and import live in **Settings → Data**.

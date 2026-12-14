@@ -1,0 +1,500 @@
+using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+namespace WeekPlanner;
+
+static class Ui
+{
+    public const string Stopwatch = "\uE916", Bell = "\uEA8F", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Check = "\uE73E", Calendar = "\uE787", Up = "\uE70E", Down = "\uE70D";
+    public static bool Light => AppSettings.Get("theme", "dark") == "light";
+    public static bool Space => AppSettings.Get("theme", "dark") == "space";
+    // The "radius" setting (0-24) drives every box: notifications, the top island and their inner controls
+    public static double R => Math.Clamp(AppSettings.Get("radius", 10.0), 0, 24);
+    public static double Inner => Math.Round(R * 0.7);
+    static string Rad(double v) => Math.Round(v).ToString(CultureInfo.InvariantCulture);
+
+    public static SolidColorBrush Hex(string h) => (SolidColorBrush)new BrushConverter().ConvertFromString(h)!;
+    static Color C(string h) => (Color)ColorConverter.ConvertFromString(h);
+    // surfaces are the base colour tinted with the accent, the same recipe the web UI uses
+    static Color Mix(Color accent, double pct, Color back) => Color.FromRgb((byte)Math.Round(accent.R * pct + back.R * (1 - pct)), (byte)Math.Round(accent.G * pct + back.G * (1 - pct)), (byte)Math.Round(accent.B * pct + back.B * (1 - pct)));
+    public static string AccentHex { get { var a = AppSettings.Get("accent", "auto"); return a == "auto" ? (Light ? "#376FE8" : "#6D9BFF") : a; } }
+    public static Color AccentC => C(AccentHex);
+    public static SolidColorBrush Accent => new(AccentC);
+    // In Space the native surfaces stay solid near-black (like the web theme), so alerts,
+    // alarms and the island match the starfield instead of the blue-tinted dark surfaces.
+    public static SolidColorBrush Panel => Space ? new SolidColorBrush(Color.FromArgb(255, 5, 5, 9)) : new(Mix(AccentC, Light ? 0 : .08, C(Light ? "#FFFFFF" : "#131921")));
+    public static SolidColorBrush Soft => Space ? new SolidColorBrush(Color.FromArgb(255, 12, 12, 18)) : new(Mix(AccentC, Light ? .06 : .13, C(Light ? "#F7F9FC" : "#18202A")));
+    public static SolidColorBrush Edge => Space ? new SolidColorBrush(Color.FromArgb(255, 32, 32, 42)) : new(Mix(AccentC, Light ? .14 : .17, C(Light ? "#DDE3EC" : "#262E39")));
+    public static SolidColorBrush Fg => Hex(Light ? "#17202E" : "#EEF2F8");
+    public static SolidColorBrush Dim => Space ? Hex("#9A9AA6") : new(Mix(AccentC, Light ? .12 : .14, C(Light ? "#667389" : "#9AA5B5")));
+    // readable text colour on top of a coloured background
+    public static SolidColorBrush On(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 168 ? Hex("#10141A") : Hex("#FFFFFF");
+
+    const string Ns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
+    public static Style ButtonStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='Button'><Setter Property='Cursor' Value='Hand'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='b' Background='{{TemplateBinding Background}}' CornerRadius='{Rad(Inner)}' Padding='{{TemplateBinding Padding}}'><ContentPresenter HorizontalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.78'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.3'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>");
+    public static Style BoxStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='TextBox'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'><Border Background='{{TemplateBinding Background}}' CornerRadius='{Rad(Inner)}' Padding='10,8'><ScrollViewer x:Name='PART_ContentHost'/></Border></ControlTemplate></Setter.Value></Setter></Style>");
+    public static TextBlock Text(string s, double size, Brush fg, bool bold = false) => new() { Text = s, FontSize = size, Foreground = fg, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
+    public static TextBlock Icon(string g, double size, Brush fg) => new() { Text = g, FontSize = size, Foreground = fg, FontFamily = new FontFamily("Segoe MDL2 Assets"), VerticalAlignment = VerticalAlignment.Center };
+    public static Button Btn(string glyph, string text, Action a, string? bg = null)
+    {
+        Brush fg = bg == null ? Fg : On(C(bg));
+        Brush back = bg == null ? Soft : Hex(bg);
+        if (Space && bg != null)
+        {
+            // Space primary buttons use a black gradient with a sheen at the top, white label
+            fg = Hex("#FFFFFF");
+            back = new LinearGradientBrush(Color.FromRgb(58, 58, 70), Color.FromRgb(8, 8, 12), new Point(0, 0), new Point(0, 1));
+        }
+        var p = new StackPanel { Orientation = Orientation.Horizontal };
+        p.Children.Add(Icon(glyph, 12, fg));
+        var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
+        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3), Background = back };
+        b.Click += (_, _) => a(); return b;
+    }
+    public static Button IconBtn(string glyph, Action a)
+    {
+        var b = new Button { Content = Icon(glyph, 12, Fg), Style = ButtonStyle, Background = Brushes.Transparent, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(1) };
+        b.Click += (_, _) => a(); return b;
+    }
+    // flat card used inside the island: no border, no stripe
+    public static Border Card(UIElement child) => new() { Child = child, Background = Soft, CornerRadius = new CornerRadius(Math.Round(R * 0.8)), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8) };
+    public static ProgressBar Bar(double value, Brush fill) => new() { Maximum = 1, Value = value, Height = 4, Margin = new Thickness(0, 8, 0, 0), Foreground = fill, Background = Hex("#33808080"), BorderThickness = new Thickness(0) };
+
+    // Notification box: a normal bordered box plus a coloured strip (the "::before") on the leading edge.
+    // The strip's outer corners use the box radius; its inner corners stay square.
+    public static Border NotifyBox(UIElement content, Brush stripe, bool rtl = false)
+    {
+        double r = R;
+        // the colour strip always sits on the leading edge (left in LTR, right in RTL)
+        var bar = new Border { Width = 6, Background = stripe,
+            CornerRadius = rtl ? new CornerRadius(0, r, r, 0) : new CornerRadius(r, 0, 0, r),
+            Margin = rtl ? new Thickness(0, -1, -1, -1) : new Thickness(-1, -1, 0, -1) };
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(bar, rtl ? 1 : 0);
+        Grid.SetColumn(content, rtl ? 0 : 1);
+        grid.Children.Add(bar); grid.Children.Add(content);
+        return new Border { CornerRadius = new CornerRadius(r), Background = Panel, BorderBrush = Edge, BorderThickness = new Thickness(1), Child = grid,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 5, Direction = 270, Opacity = 0.32 } };
+    }
+}
+
+public static class Toasts
+{
+    public static void Show(string head, string body, string bg = "#30A46C", string fg = "#FFFFFF", int seconds = 0)
+    {
+        Alerts.Notify(head, body, bg, fg, seconds);
+        if (AppSettings.Get("sound", true)) System.Media.SystemSounds.Asterisk.Play();
+        if (seconds == 0) Alerts.Balloon?.Invoke(head, body == "" ? head : body);
+    }
+}
+
+// Drops from the top edge when the mouse rests on it; hides after a configurable delay.
+// Where it appears, its shape, width and content all come from settings (the "Top island" settings tab).
+public class TopPopup : Window
+{
+    [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] struct RC { public int L, T, R, B; }
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
+
+    readonly StackPanel info = new(), timerBox = new(), form = new();
+    readonly UniformGrid actions = new() { Columns = 4 };
+    readonly Border root;
+    readonly TranslateTransform slide = new();
+    TextBlock? clock; ProgressBar? bar;
+    DateTime? enter, left; DateTime drawn;
+    bool ar;
+    readonly IslandHandle handle = new();
+
+    public TopPopup()
+    {
+        WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent; Topmost = true;
+        ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Width = 440; SizeToContent = SizeToContent.Height;
+        FontFamily = new FontFamily("Segoe UI");
+        var all = new StackPanel();
+        all.Children.Add(info); all.Children.Add(timerBox); all.Children.Add(actions); all.Children.Add(form);
+        root = new Border { BorderThickness = new Thickness(0), Padding = new Thickness(16), Margin = new Thickness(18, 12, 18, 22), Child = all, RenderTransform = slide,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Direction = 270, Opacity = 0.45 } };
+        Content = root;
+        TimeService.Changed += () => { if (IsVisible) Refresh(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) return;
+            actions.Children.Clear();
+            if (!AppSettings.Get("islandActions", true)) return;
+            actions.Children.Add(Ui.Btn(Ui.Stopwatch, ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
+            actions.Children.Add(Ui.Btn(Ui.Bell, ar ? "تذكير" : "Reminder", ReminderForm));
+            actions.Children.Add(Ui.Btn("\uE945", ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
+            actions.Children.Add(Ui.Btn("\uE70F", ar ? "ملاحظة" : "Note", NoteForm));
+        };
+        // swipe up on the island = quick note
+        IsManipulationEnabled = true;
+        ManipulationDelta += (_, e) => { if (e.DeltaManipulation.Translation.Y < -16 && IsVisible && Keyboard.FocusedElement is not TextBox) NoteForm(); };
+        PreviewMouseWheel += (_, e) => { if (e.Delta > 0 && IsVisible && Keyboard.FocusedElement is not TextBox) { NoteForm(); e.Handled = true; } };
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        poll.Tick += (_, _) => Poll(); poll.Start();
+    }
+
+    static double IslandWidth => AppSettings.Get("islandWidth", 440.0);
+    // A small translucent pill at the top edge shows where the island can be summoned.
+    static double HandleWidth => Math.Clamp(AppSettings.Get("islandHandleSize", 64.0), 24, 160);
+    static double HandleHeight => Math.Max(6, HandleWidth * 0.09);
+    static bool HandleOn => AppSettings.Get("popupOn", true) && AppSettings.Get("islandHandle", true);
+    // window Left (in device-independent pixels) for the chosen position
+    static double PlaceLeft(double w)
+    {
+        double sw = SystemParameters.PrimaryScreenWidth;
+        return AppSettings.Get("islandPos", "center") switch { "left" => 6, "right" => sw - w - 6, _ => (sw - w) / 2 };
+    }
+    static bool HasIslandContent() => AppSettings.Get("islandNow", true) || AppSettings.Get("islandNext", true) || AppSettings.Get("islandActions", true)
+        || (AppSettings.Get("islandTimer", true) && TimeService.Active() != null);
+
+    void ShowIsland()
+    {
+        handle.Place(0, 0, 0, false);
+        Width = IslandWidth; Left = PlaceLeft(Width); Top = 0; Show();
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-90, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase() });
+    }
+
+    // used by the "Preview" button in settings
+    public void Preview()
+    {
+        if (IsVisible) { Refresh(); Left = PlaceLeft(Width); left = DateTime.Now; return; }
+        form.Children.Clear(); Refresh(); left = DateTime.Now; enter = null; ShowIsland();
+    }
+
+    void Poll()
+    {
+        GetCursorPos(out var m);
+        var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
+        double k = screen.Width / SystemParameters.PrimaryScreenWidth, w = IslandWidth, l = PlaceLeft(w);
+        bool busy = SHQueryUserNotificationState(out var st) == 0 && st is 2 or 3 or 4;
+        double hw = HandleWidth, hh = HandleHeight, hl = l + (w - hw) / 2;
+        // The pill itself stays on top of every app whenever it is enabled; only the
+        // island dropdown is suppressed while the system reports a busy/fullscreen state.
+        handle.Place(hl, hw, hh, !IsVisible && HandleOn);
+        bool onHandle = HandleOn
+            && m.X >= screen.Left + (hl - 10) * k && m.X <= screen.Left + (hl + hw + 10) * k
+            && m.Y <= screen.Top + Math.Max(12, hh + 8) * k;
+        bool onEdge = m.Y <= screen.Top + 1 && m.X >= screen.Left + l * k && m.X <= screen.Left + (l + w) * k;
+        bool edge = !busy && (onHandle || onEdge);
+        var now = DateTime.Now;
+        if (!IsVisible)
+        {
+            if (!edge || busy || GetAsyncKeyState(1) < 0 || !AppSettings.Get("popupOn", true)) { enter = null; return; }
+            enter ??= now;
+            if ((now - enter.Value).TotalMilliseconds < 250) return;
+            if (!HasIslandContent()) { enter = null; return; }
+            form.Children.Clear(); Refresh(); left = null;
+            ShowIsland();
+            return;
+        }
+        GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle, out var r);
+        bool over = edge || (m.X >= r.L && m.X <= r.R && m.Y >= r.T && m.Y <= r.B);
+        if ((now - drawn).TotalSeconds >= 20) Refresh();
+        var t = TimeService.Active();
+        if (t != null && clock != null && bar != null) { clock.Text = Span(TimeService.Left(t)); bar.Value = (double)TimeService.Left(t) / t.DurationSec; }
+        if (over || (IsActive && Keyboard.FocusedElement is TextBox)) { left = null; return; }
+        left ??= now;
+        if ((now - left.Value).TotalSeconds >= AppSettings.Get("islandDelay", 2.0)) { enter = null; Hide(); }
+    }
+
+    static string Span(int s) => $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
+    static string Clock(int min) => DateTime.Today.AddMinutes(min).ToString(AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm" : "h:mm tt",
+        CultureInfo.GetCultureInfo(AppSettings.Lang() == "ar" ? "ar-EG" : "en-US"));
+    string Mins(int m) => m >= 60 ? $"{m / 60} {(ar ? "س" : "h")} {m % 60} {(ar ? "د" : "m")}" : $"{m} {(ar ? "دقيقة" : "min")}";
+
+    // shape: round = follows the radius setting, pill = capsule, notch = attached to the screen edge. The island never has a border.
+    void ApplyLook()
+    {
+        double r = Ui.R; string shape = AppSettings.Get("islandShape", "round"); double top = 12;
+        root.Background = Ui.Panel; root.BorderThickness = new Thickness(0); root.Padding = new Thickness(16);
+        if (shape == "pill") { root.CornerRadius = new CornerRadius(30); root.Padding = new Thickness(22, 16, 22, 16); }
+        else if (shape == "notch") { double b = Math.Max(r, 12) + 10; root.CornerRadius = new CornerRadius(0, 0, b, b); top = 0; }
+        else root.CornerRadius = new CornerRadius(r);
+        root.Margin = new Thickness(18, top, 18, 22);
+    }
+
+    void Refresh()
+    {
+        drawn = DateTime.Now; ar = AppSettings.Lang() == "ar";
+        ApplyLook(); Width = IslandWidth; if (IsVisible) Left = PlaceLeft(Width);
+        FlowDirection = ar ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        using var db = new AppDb();
+        var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); int nm = (int)DateTime.Now.TimeOfDay.TotalMinutes;
+        var list = db.Blocks.Where(b => b.Date.CompareTo(today) >= 0 && b.Status != "Cancelled").ToList().OrderBy(b => b.Date).ThenBy(b => b.StartMin).ToList();
+        var cur = list.FirstOrDefault(b => b.Date == today && b.StartMin <= nm && b.EndMin > nm);
+        var next = list.FirstOrDefault(b => b.Status != "Done" && (b.Date != today || b.StartMin > nm));
+        info.Children.Clear();
+        void Section(Block? b, string head, string empty, string detail, double? progress)
+        {
+            var type = b == null ? null : db.BlockTypes.Find(b.TypeId);
+            var color = Ui.Hex(type?.Color ?? "#8A94A3");
+            var p = new StackPanel();
+            var h = new StackPanel { Orientation = Orientation.Horizontal };
+            h.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+            h.Children.Add(Ui.Text(head, 11, Ui.Dim));
+            p.Children.Add(h);
+            p.Children.Add(Ui.Text(b == null ? empty : type?.Name ?? "?", 18, Ui.Fg, true));
+            if (b != null) p.Children.Add(Ui.Text(detail, 12, Ui.Dim));
+            if (progress != null) p.Children.Add(Ui.Bar(progress.Value, color));
+            info.Children.Add(Ui.Card(p));
+        }
+        if (AppSettings.Get("islandNow", true))
+            Section(cur, ar ? "دلوقتي" : "Now", ar ? "مفيش حاجة دلوقتي" : "Nothing right now",
+                cur == null ? "" : $"{Clock(cur.StartMin)} – {Clock(cur.EndMin)}  |  {(ar ? "فاضل" : "left")} {Mins(cur.EndMin - nm)}",
+                cur == null ? null : (double)(nm - cur.StartMin) / (cur.EndMin - cur.StartMin));
+        if (AppSettings.Get("islandNext", true))
+            Section(next, ar ? "الجاي" : "Next", ar ? "مفيش بلوك جاي" : "No upcoming block",
+                next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
+
+        timerBox.Children.Clear(); clock = null; bar = null;
+        if (!AppSettings.Get("islandTimer", true)) return;
+        var t = TimeService.Active(); if (t == null) return;
+        var box = new StackPanel();
+        if (t.Title != "") box.Children.Add(Ui.Text(t.Title, 12, Ui.Dim));
+        clock = Ui.Text(Span(TimeService.Left(t)), 36, Ui.Fg, true); clock.FlowDirection = FlowDirection.LeftToRight; clock.HorizontalAlignment = HorizontalAlignment.Center; box.Children.Add(clock);
+        bar = Ui.Bar((double)TimeService.Left(t) / t.DurationSec, Ui.Accent); box.Children.Add(bar);
+        var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
+        bool run = t.Status == "Running";
+        row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (ar ? "إيقاف مؤقت" : "Pause") : (ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume")));
+        row.Children.Add(Ui.Btn(Ui.Stop, ar ? "إنهاء" : "Stop", () => TimeService.Act(t.Id, "Stop")));
+        box.Children.Add(row);
+        timerBox.Children.Add(Ui.Card(box));
+    }
+
+    TextBox Field(string label, string value)
+    {
+        var l = Ui.Text(label, 12, Ui.Dim); l.Margin = new Thickness(3, 8, 3, 4); form.Children.Add(l);
+        var box = new TextBox { Text = value, Style = Ui.BoxStyle, Background = Ui.Soft, Foreground = Ui.Fg, CaretBrush = Ui.Fg };
+        form.Children.Add(box); return box;
+    }
+    void TimerForm()
+    {
+        form.Children.Clear();
+        var title = Field(ar ? "العنوان (اختياري)" : "Title (optional)", "");
+        var min = Field(ar ? "المدة بالدقايق" : "Minutes", "25");
+        var chips = new UniformGrid { Columns = 4 };
+        foreach (var n in new[] { 5, 15, 25, 45 }) chips.Children.Add(Ui.Btn(Ui.Stopwatch, n.ToString(), () => min.Text = n.ToString()));
+        form.Children.Add(chips);
+        form.Children.Add(Ui.Btn(Ui.Play, ar ? "ابدأ" : "Start", () =>
+        {
+            if (!int.TryParse(min.Text, out var n) || n <= 0 || n > 1440) { min.Focus(); min.SelectAll(); return; }
+            form.Children.Clear(); TimeService.Start(title.Text.Trim(), n * 60);
+        }, Ui.AccentHex));
+    }
+
+    // Custom month grid (replaces the stock WPF Calendar so it follows the app theme and radius)
+    FrameworkElement MiniCal(Func<DateTime> get, Action<DateTime> set)
+    {
+        var box = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var ci = CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US");
+        var shown = new DateTime(get().Year, get().Month, 1);
+        int ws = AppSettings.Get("weekStart", 6);
+        void Draw()
+        {
+            box.Children.Clear();
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition());
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var prev = Ui.IconBtn(ar ? "\uE76C" : "\uE76B", () => { shown = shown.AddMonths(-1); Draw(); });
+            var next = Ui.IconBtn(ar ? "\uE76B" : "\uE76C", () => { shown = shown.AddMonths(1); Draw(); });
+            var title = Ui.Text(shown.ToString("MMMM yyyy", ci), 13, Ui.Fg, true); title.HorizontalAlignment = HorizontalAlignment.Center; title.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(title, 1); Grid.SetColumn(next, 2);
+            head.Children.Add(prev); head.Children.Add(title); head.Children.Add(next);
+            box.Children.Add(head);
+            var g = new UniformGrid { Columns = 7, Margin = new Thickness(0, 6, 0, 0) };
+            for (int i = 0; i < 7; i++)
+            {
+                var n = Ui.Text(ci.DateTimeFormat.GetAbbreviatedDayName((DayOfWeek)((ws + i) % 7)), 10, Ui.Dim); n.HorizontalAlignment = HorizontalAlignment.Center; n.Margin = new Thickness(0, 2, 0, 4);
+                g.Children.Add(n);
+            }
+            int offset = ((int)shown.DayOfWeek - ws + 7) % 7;
+            for (int i = 0; i < 42; i++)
+            {
+                var d = shown.AddDays(i - offset);
+                bool sel = d.Date == get().Date, today = d.Date == DateTime.Today, inMonth = d.Month == shown.Month;
+                Brush fg = sel ? Ui.On(Ui.AccentC) : today ? Ui.Accent : inMonth ? Ui.Fg : Ui.Dim;
+                var cell = new Button { Content = Ui.Text(d.Day.ToString(), 12, fg, sel || today), Style = Ui.ButtonStyle, Background = sel ? Ui.Accent : Brushes.Transparent, Padding = new Thickness(0, 6, 0, 6), Margin = new Thickness(1), IsEnabled = d.Date >= DateTime.Today };
+                var day = d.Date; cell.Click += (_, _) => set(day);
+                g.Children.Add(cell);
+            }
+            box.Children.Add(g);
+        }
+        Draw();
+        return box;
+    }
+
+    // Custom time spinner (hours / minutes / AM-PM) instead of typing "17:30"
+    FrameworkElement TimeBox(int init, Action<int> changed)
+    {
+        int min = init; bool h24 = AppSettings.Get("timeFmt", "12") == "24";
+        var hT = Ui.Text("", 26, Ui.Fg, true); var mT = Ui.Text("", 26, Ui.Fg, true); var apT = Ui.Text("", 14, Ui.Fg, true);
+        foreach (var x in new[] { hT, mT, apT }) { x.HorizontalAlignment = HorizontalAlignment.Center; x.TextAlignment = TextAlignment.Center; }
+        void Show()
+        {
+            int h = min / 60;
+            hT.Text = h24 ? h.ToString("00") : (h % 12 == 0 ? 12 : h % 12).ToString();
+            mT.Text = (min % 60).ToString("00");
+            apT.Text = h < 12 ? (ar ? "ص" : "AM") : (ar ? "م" : "PM");
+            changed(min);
+        }
+        void StepH(int d) { min = ((min + d * 60) % 1440 + 1440) % 1440; Show(); }
+        void StepM(int d) { min = min / 60 * 60 + ((min % 60 + d) % 60 + 60) % 60; Show(); }
+        StackPanel Col(TextBlock t, Action up, Action down)
+        {
+            var c = new StackPanel { Width = 56, Margin = new Thickness(6, 0, 6, 0) };
+            c.Children.Add(Ui.IconBtn(Ui.Up, up)); c.Children.Add(t); c.Children.Add(Ui.IconBtn(Ui.Down, down));
+            return c;
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
+        row.Children.Add(Col(hT, () => StepH(1), () => StepH(-1)));
+        var colon = Ui.Text(":", 26, Ui.Dim, true); colon.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(colon);
+        row.Children.Add(Col(mT, () => StepM(5), () => StepM(-5)));
+        if (!h24)
+        {
+            apT.Foreground = Ui.On(Ui.AccentC);
+            var ap = new Button { Content = apT, Style = Ui.ButtonStyle, Background = Ui.Accent, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            ap.Click += (_, _) => StepH(12);
+            row.Children.Add(ap);
+        }
+        Show();
+        return Ui.Card(row);
+    }
+
+    void ReminderForm()
+    {
+        form.Children.Clear();
+        var title = Field(ar ? "فكرني بإيه" : "Remind me to", "");
+        var due = DateTime.Now.AddMinutes(30); var day = due.Date;
+        int mins = Math.Min(1439, (int)Math.Ceiling(due.TimeOfDay.TotalMinutes / 5) * 5);
+        var ci = CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US");
+        string Label(DateTime d) => (ar ? "التاريخ: " : "Date: ") + d.ToString("ddd d MMM yyyy", ci);
+        var pick = new Button { Content = Ui.Text(Label(day), 13, Ui.Fg), Style = Ui.ButtonStyle, Background = Ui.Soft, Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0) };
+        var calHost = new Border { Visibility = Visibility.Collapsed };
+        pick.Click += (_, _) => calHost.Visibility = calHost.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        calHost.Child = MiniCal(() => day, d => { day = d; pick.Content = Ui.Text(Label(d), 13, Ui.Fg); calHost.Visibility = Visibility.Collapsed; });
+        form.Children.Add(pick); form.Children.Add(calHost);
+        var tl = Ui.Text(ar ? "الوقت" : "Time", 12, Ui.Dim); tl.Margin = new Thickness(3, 10, 3, 4); form.Children.Add(tl);
+        form.Children.Add(TimeBox(mins, v => mins = v));
+        var warn = Ui.Text(ar ? "الوقت ده عدّى، اختار وقت جاي" : "That time has already passed", 12, Ui.Hex("#E5484D")); warn.Visibility = Visibility.Collapsed; warn.Margin = new Thickness(3, 0, 3, 6);
+        form.Children.Add(warn);
+        form.Children.Add(Ui.Btn(Ui.Check, ar ? "ضيف التذكير" : "Add reminder", () =>
+        {
+            var at = day + TimeSpan.FromMinutes(mins);
+            if (at <= DateTime.Now) { warn.Visibility = Visibility.Visible; return; }
+            form.Children.Clear(); TimeService.Remind(title.Text.Trim(), new DateTimeOffset(at).ToUnixTimeMilliseconds());
+        }, Ui.AccentHex));
+    }
+    void FastForm()
+    {
+        form.Children.Clear();
+        var title = Field(ar ? "فكرني بإيه" : "Remind me to", "");
+        var min = Field(ar ? "بعد كام دقيقة" : "In how many minutes", "10");
+        var chips = new UniformGrid { Columns = 4 };
+        foreach (var n in new[] { 5, 10, 30, 60 }) chips.Children.Add(Ui.Btn("\uE945", n.ToString(), () => min.Text = n.ToString()));
+        form.Children.Add(chips);
+        form.Children.Add(Ui.Btn(Ui.Check, ar ? "فكرني" : "Remind me", () =>
+        {
+            if (!int.TryParse(min.Text, out var n) || n <= 0 || n > 1440) { min.Focus(); min.SelectAll(); return; }
+            form.Children.Clear(); TimeService.Remind(title.Text.Trim(), TimeService.Now + n * 60000L, true);
+        }, Ui.AccentHex));
+    }
+
+    // Swipe up (wheel up / touch) on the island, or the Note action, opens this quick composer.
+    // Saved notes appear immediately in the Notes page.
+    void NoteForm()
+    {
+        form.Children.Clear();
+        var head = Ui.Text(ar ? "ملاحظة سريعة" : "Quick note", 15, Ui.Fg, true); head.Margin = new Thickness(3, 2, 3, 2); form.Children.Add(head);
+        var title = Field(ar ? "العنوان (اختياري)" : "Title (optional)", "");
+        var label = Ui.Text(ar ? "الملاحظة" : "Note", 12, Ui.Dim); label.Margin = new Thickness(3, 6, 3, 4); form.Children.Add(label);
+        var body = new TextBox
+        {
+            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 92, MaxHeight = 140,
+            Style = Ui.BoxStyle, Background = Ui.Soft, Foreground = Ui.Fg, CaretBrush = Ui.Fg,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        form.Children.Add(body);
+        var status = Ui.Text("", 12, Ui.Hex("#30A46C")); status.Margin = new Thickness(3, 2, 3, 0); status.Visibility = Visibility.Collapsed;
+        form.Children.Add(status);
+        form.Children.Add(Ui.Btn(Ui.Check, ar ? "احفظ الملاحظة" : "Save note", () =>
+        {
+            var t = title.Text.Trim(); var text = body.Text.Trim();
+            if (t == "" && text == "") { body.Focus(); return; }
+            if (t == "") t = text.Split('\n')[0].Trim();
+            if (t.Length > 80) t = t[..80];
+            NotesService.Add(t, text);
+            title.Text = ""; body.Text = "";
+            status.Text = ar ? "تم حفظ الملاحظة ✓" : "Note saved ✓";
+            status.Visibility = Visibility.Visible;
+        }, Ui.AccentHex));
+        body.Focus();
+    }
+}
+
+// A tiny translucent white pill pinned to the top edge: it marks the exact spot the
+// island drops from and can be configured (or hidden) from Settings > Top island.
+// It is click-through and never takes focus, so it cannot get in the way of other apps.
+sealed class IslandHandle : Window
+{
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h, int i, int v);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    const int GWL_EXSTYLE = -20, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+    static readonly IntPtr HWND_TOPMOST = new(-1);
+    const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010;
+
+    readonly Border pill;
+    IntPtr hwnd;
+    double lastLeft = double.NaN, lastWidth = -1, lastHeight = -1;
+
+    public IslandHandle()
+    {
+        WindowStyle = WindowStyle.None; AllowsTransparency = true; Background = Brushes.Transparent;
+        Topmost = true; ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize;
+        Focusable = false; IsHitTestVisible = false; WindowStartupLocation = WindowStartupLocation.Manual;
+        Width = 64; Height = 6;
+        pill = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(168, 255, 255, 255)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0)), BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(3),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 0, Opacity = .45, Color = Colors.Black }
+        };
+        Content = pill;
+        SourceInitialized += (_, _) =>
+        {
+            hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        };
+    }
+
+    // show=false hides it (while the island itself is open); otherwise places and shows it.
+    public void Place(double left, double width, double height, bool show)
+    {
+        if (!show) { if (IsVisible) Hide(); return; }
+        if (width <= 0 || height <= 0) return;
+        if (double.IsNaN(lastLeft) || Math.Abs(lastLeft - left) > .1) { lastLeft = left; Left = left; }
+        Top = 0;
+        if (Math.Abs(lastWidth - width) > .1) { lastWidth = width; Width = width; }
+        if (Math.Abs(lastHeight - height) > .1) { lastHeight = height; Height = height; pill.CornerRadius = new CornerRadius(height / 2); }
+        if (!IsVisible) Show();
+        // Re-assert topmost on every poll: a plain Topmost window slips behind any
+        // later always-on-top window, the pill must stay above all apps and the desktop.
+        if (hwnd != IntPtr.Zero) SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Week Planner</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="stars" aria-hidden="true"></canvas>
+<header>
+  <h1 id="range"></h1>
+  <div class="seg views" id="views">
+    <button data-v="week" data-i18n="vw"></button><button data-v="month" data-i18n="vm"></button><button data-v="year" data-i18n="vy"></button><button data-v="stats" data-i18n="vs"></button><button data-v="notes" data-i18n="vn"></button><button data-v="timers" data-i18n="vt"></button><button data-v="reminders" data-i18n="vr"></button>
+  </div>
+  <button id="tmChip" dir="ltr" style="display:none"></button>
+  <div class="nav">
+    <button id="prev" data-i18n-title="prev"></button>
+    <button id="today" data-i18n="today"></button>
+    <button id="next" data-i18n-title="next"></button>
+    <button id="gear" data-i18n-title="settings"></button>
+  </div>
+</header>
+<section id="top">
+  <div id="lib"></div>
+  <div class="zoom" id="zoomBox"><button id="zOut" aria-label="Zoom out">−</button><button id="zReset" class="zoom-reset" title="Reset zoom"><span id="zVal">100%</span><small>RESET</small></button><button id="zIn" aria-label="Zoom in">+</button></div>
+</section>
+<main>
+  <div id="scroll"><div id="grid" dir="ltr"></div><div id="cal"></div><div id="timersView" class="page" style="display:none">
+<div class="hero card"><div id="tmActive"></div>
+<div class="form"><h3 data-ar="تايمر جديد" data-en="New timer"></h3><input id="tmTitle" data-ar="هتشتغل على إيه؟" data-en="What are you working on?">
+<div class="seg" id="tmPresets"><button>5</button><button>15</button><button>25</button><button>45</button><button>60</button></div>
+<input id="tmMin" type="number" min="1" max="1440" value="25"><button id="tmStart" class="pri" data-ar="ابدأ" data-en="Start"></button></div></div>
+<div id="tmStats" class="stats"></div><h3 data-ar="السجل" data-en="History"></h3><div id="tmList"></div></div>
+<div id="remView" class="page" style="display:none">
+<div class="card form"><h3 data-ar="تذكير جديد" data-en="New reminder"></h3>
+<div class="seg" id="rmKind"><button data-kind="date" class="on" data-ar="بتاريخ ووقت" data-en="Date and time"></button><button data-kind="fast" data-ar="سريع" data-en="Fast"></button></div>
+<input id="rmTitle" data-ar="فكرني بإيه؟" data-en="Remind me to">
+<div id="rmDateBox" class="two"><input id="rmDay" type="date"><input id="rmTime" type="time"></div>
+<div id="rmFastBox" style="display:none"><div class="seg" id="rmPresets"><button>5</button><button>10</button><button>15</button><button>30</button><button>60</button></div><label><span data-ar="بعد كام دقيقة" data-en="In how many minutes"></span><input id="rmMin" type="number" min="1" max="1440" value="10"></label></div>
+<button id="rmAdd" class="pri" data-ar="ضيف التذكير" data-en="Add reminder"></button></div>
+<div id="rmList"></div></div>
+<div id="statsView" class="page" style="display:none">
+  <div class="card stats-head">
+    <div class="stats-title"><h2 data-i18n="vs"></h2><p id="statsRange" class="hint"></p></div>
+    <div class="seg" id="statsPresets"><button data-mode="week" data-i18n="statsWeekly"></button><button data-mode="month" data-i18n="statsMonthly"></button><button data-mode="custom" data-i18n="statsCustom"></button></div>
+    <div id="statsCustom" class="stats-custom">
+      <label><span data-i18n="statsFrom"></span><input id="stStart" type="date"></label>
+      <label><span data-i18n="statsTo"></span><input id="stEnd" type="date"></label>
+      <button id="stApply" class="pri" data-i18n="statsApply"></button>
+    </div>
+  </div>
+  <div id="statsSummary" class="stats-summary"></div>
+  <div class="chart-grid">
+    <section class="card chart-card wide"><h3 data-i18n="stDaily"></h3><div id="stDaily" class="chart-scroll"></div></section>
+    <section class="card chart-card"><h3 data-i18n="stByType"></h3><div id="stTypes"></div></section>
+    <section class="card chart-card"><h3 data-i18n="stWeekday"></h3><div id="stWeekday" class="chart-scroll"></div></section>
+    <section class="card chart-card"><h3 data-i18n="stHours"></h3><div id="stHours" class="chart-scroll"></div></section>
+  </div>
+  <div id="stDayDetail"></div>
+  <div id="stTable" class="card chart-card"></div>
+</div>
+<div id="notesView" class="page" style="display:none">
+  <div class="notes-head">
+    <div><h2 data-i18n="vn"></h2><p id="notesCount" class="hint"></p></div>
+    <div class="notes-tools"><input id="noteSearch" type="search" dir="auto"><button id="noteNew" class="pri"></button></div>
+  </div>
+  <div id="noteComposer" class="card note-composer hidden">
+    <input id="noteTitle" dir="auto">
+    <textarea id="noteBody" dir="auto" rows="4"></textarea>
+    <div class="btns"><button id="noteClear" data-i18n="cancel"></button><button id="noteSave" class="pri" data-i18n="save"></button></div>
+  </div>
+  <div id="notesList" class="notes-grid"></div>
+</div>
+</div>
+</main>
+<section id="bottom"><div id="stats"></div></section>
+<dialog id="evDlg">
+  <h3 id="evH"></h3>
+  <label><span data-i18n="evTitle"></span><input id="evTitle"></label>
+  <label><span data-i18n="evTime"></span><input id="evTime" type="time"></label>
+  <small id="evBusy" class="hint"></small>
+  <label><span data-i18n="evDur"></span><select id="evDur"></select></label>
+  <div class="btns"><button id="evDel" data-i18n="del"></button><button id="evCancel" data-i18n="cancel"></button><button id="evSave" class="pri" data-i18n="save"></button></div>
+</dialog>
+<dialog id="blkDlg">
+  <button id="blkEditBtn" type="button" data-i18n-title="editType"></button>
+  <div id="blkView"></div>
+  <div id="blkForm" style="display:none">
+    <h3 data-i18n="blkEdit"></h3>
+    <div class="two"><label><span data-i18n="blkType"></span><select id="blkType"></select></label><label><span data-i18n="blkStatus"></span><select id="blkStatus"></select></label></div>
+    <div class="two"><label><span data-i18n="blkStart"></span><input id="blkStart" type="time"></label><label><span data-i18n="blkEnd"></span><input id="blkEnd" type="time"></label></div>
+    <div class="field"><span class="hint" data-i18n="blkNotes"></span><div id="blkRte"></div></div>
+    <div class="btns"><button id="blkDel" data-i18n="del"></button><button id="blkCancel" data-i18n="cancel"></button><button id="blkSave" class="pri" data-i18n="save"></button></div>
+  </div>
+  <div class="btns" id="blkViewBtns"><button id="blkClose" autofocus class="pri" data-i18n="close"></button></div>
+</dialog>
+<dialog id="tpDlg">
+  <h3 id="tpH"></h3>
+  <label><span data-i18n="tpName"></span><input id="tpName"></label>
+  <label class="color-field"><span data-i18n="tpColor"></span><div class="color-control"><input id="tpColor" type="color"><output id="tpColorValue">#5B8DEF</output></div></label>
+  <label><span data-i18n="tpIcon">Icon</span></label><div id="tpIcons" class="icon-picker"></div>
+  <div class="btns"><button id="tpDel" data-i18n="del"></button><button id="tpCancel" data-i18n="cancel"></button><button id="tpSave" class="pri" data-i18n="save"></button></div>
+</dialog>
+<dialog id="setDlg">
+  <h3 data-i18n="settings"></h3>
+  <div id="setBody"></div>
+  <div class="btns"><button id="setClose" class="pri" data-i18n="close"></button></div>
+</dialog>
+<dialog id="cfDlg"><h3 id="cfMsg"></h3><div class="btns"><button id="cfNo" data-i18n="cancel"></button><button id="cfYes" class="danger" data-i18n="del"></button></div></dialog>
+<dialog id="noteDlg">
+  <h3 data-i18n="noteEdit"></h3>
+  <label><span data-i18n="evTitle"></span><input id="noteEdTitle" dir="auto"></label>
+  <div class="field"><span class="hint" data-i18n="noteBody"></span><div id="noteEdRte"></div></div>
+  <div class="btns"><button id="noteEdDel" data-i18n="del"></button><button id="noteEdCancel" data-i18n="cancel"></button><button id="noteEdSave" class="pri" data-i18n="save"></button></div>
+</dialog>
+<div id="chartTip" role="tooltip"></div>
+<div id="toast"></div>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+<script src="pickers.js"></script>
+<script src="rte.js"></script>
+<script src="stats.js"></script>
+<script src="notes.js"></script>
+<script src="time.js"></script>
+</body>
+</html>
