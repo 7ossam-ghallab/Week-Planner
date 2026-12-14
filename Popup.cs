@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Microsoft.EntityFrameworkCore;
 namespace WeekPlanner;
 
 static class Ui
@@ -109,7 +110,7 @@ public class TopPopup : Window
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
 
-    readonly StackPanel info = new(), timerBox = new(), form = new();
+    readonly StackPanel info = new(), notesBox = new(), timerBox = new(), form = new();
     readonly UniformGrid actions = new() { Columns = 4 };
     readonly Border root;
     readonly TranslateTransform slide = new();
@@ -124,11 +125,12 @@ public class TopPopup : Window
         ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Width = 440; SizeToContent = SizeToContent.Height;
         FontFamily = new FontFamily("Segoe UI");
         var all = new StackPanel();
-        all.Children.Add(info); all.Children.Add(timerBox); all.Children.Add(actions); all.Children.Add(form);
+        all.Children.Add(info); all.Children.Add(notesBox); all.Children.Add(timerBox); all.Children.Add(actions); all.Children.Add(form);
         root = new Border { BorderThickness = new Thickness(0), Padding = new Thickness(16), Margin = new Thickness(18, 12, 18, 22), Child = all, RenderTransform = slide,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Direction = 270, Opacity = 0.45 } };
         Content = root;
         TimeService.Changed += () => { if (IsVisible) Refresh(); };
+        NotesService.Changed += () => { if (IsVisible) Refresh(); };
         IsVisibleChanged += (_, _) =>
         {
             if (!IsVisible) return;
@@ -159,7 +161,8 @@ public class TopPopup : Window
         return AppSettings.Get("islandPos", "center") switch { "left" => 6, "right" => sw - w - 6, _ => (sw - w) / 2 };
     }
     static bool HasIslandContent() => AppSettings.Get("islandNow", true) || AppSettings.Get("islandNext", true) || AppSettings.Get("islandActions", true)
-        || (AppSettings.Get("islandTimer", true) && TimeService.Active() != null);
+        || (AppSettings.Get("islandTimer", true) && TimeService.Active() != null)
+        || (AppSettings.Get("islandNotes", true) && NotesService.HasIslandNotes());
 
     void ShowIsland()
     {
@@ -216,6 +219,22 @@ public class TopPopup : Window
         CultureInfo.GetCultureInfo(AppSettings.Lang() == "ar" ? "ar-EG" : "en-US"));
     string Mins(int m) => m >= 60 ? $"{m / 60} {(ar ? "س" : "h")} {m % 60} {(ar ? "د" : "m")}" : $"{m} {(ar ? "دقيقة" : "min")}";
 
+    // Plain-text snippet of a note body (which may hold sanitized HTML from the rich editor).
+    static string Snippet(string? body)
+    {
+        var sb = new System.Text.StringBuilder(); bool tag = false;
+        foreach (var ch in body ?? "") { if (ch == '<') tag = true; else if (ch == '>') tag = false; else if (!tag) sb.Append(ch); }
+        var t = sb.ToString().Replace("&nbsp;", " ").Replace("&amp;", "&").Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'");
+        t = string.Join(" ", t.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        return t.Length > 90 ? t[..90].TrimEnd() + "…" : t;
+    }
+
+    void OpenNotesPage()
+    {
+        Hide();
+        if (Application.Current.MainWindow is MainWindow mw) { mw.ShowMain(); mw.OpenNotesView(); }
+    }
+
     // shape: round = follows the radius setting, pill = capsule, notch = attached to the screen edge. The island never has a border.
     void ApplyLook()
     {
@@ -259,6 +278,27 @@ public class TopPopup : Window
         if (AppSettings.Get("islandNext", true))
             Section(next, ar ? "الجاي" : "Next", ar ? "مفيش بلوك جاي" : "No upcoming block",
                 next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
+
+        // Notes flagged for the island (at most three), newest first. Clicking one opens the Notes page.
+        notesBox.Children.Clear();
+        if (AppSettings.Get("islandNotes", true))
+        {
+            foreach (var n in db.Notes.AsNoTracking().Where(x => x.Island).OrderByDescending(x => x.UpdatedAt).Take(NotesService.IslandMax).ToList())
+            {
+                var p = new StackPanel();
+                var h = new StackPanel { Orientation = Orientation.Horizontal };
+                h.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Ui.Accent, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+                h.Children.Add(Ui.Text(ar ? "ملاحظة" : "Note", 11, Ui.Dim));
+                p.Children.Add(h);
+                p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
+                var snip = Snippet(n.Body);
+                if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
+                var card = Ui.Card(p);
+                card.Cursor = Cursors.Hand;
+                card.MouseLeftButtonUp += (_, _) => OpenNotesPage();
+                notesBox.Children.Add(card);
+            }
+        }
 
         timerBox.Children.Clear(); clock = null; bar = null;
         if (!AppSettings.Get("islandTimer", true)) return;

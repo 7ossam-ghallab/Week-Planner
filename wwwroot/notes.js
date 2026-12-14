@@ -36,8 +36,9 @@ function drawNotesPage(){
   list.innerHTML = notes.map(n => {
     const body = noteText(n.body);
     const snippet = body ? (body.length > 230 ? body.slice(0, 230) + '…' : body) : t('noNotes');
-    return `<article class="note-card ${n.pinned ? 'pinned' : ''}" data-id="${n.id}">
+    return `<article class="note-card ${n.pinned ? 'pinned' : ''} ${n.island ? 'in-island' : ''}" data-id="${n.id}">
       <div class="note-card-h"><h4>${esc(n.title || t('untitledNote'))}</h4>
+        <button type="button" data-act="island" class="${n.island ? 'on' : ''}" title="${t('noteIsland')}">${ic('sparkles')}</button>
         <button type="button" data-act="pin" title="${n.pinned ? t('noteUnpin') : t('notePin')}">${ic(n.pinned ? 'pin-off' : 'pin')}</button></div>
       <p>${esc(snippet)}</p>
       <footer><span class="note-date">${n.pinned ? ic('pin') + ' ' + t('pinned') + ' · ' : ''}${noteDate(n)}</span>
@@ -61,6 +62,7 @@ $('notesList').addEventListener('click', async e => {
   const n = notes.find(x => x.id === +card.dataset.id); if (!n) return;
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'pin') { await call('updateNote', { id: n.id, title: n.title, body: n.body, pinned: !n.pinned }); await loadNotes(); return; }
+  if (act === 'island') { const ok = await call('setNoteIsland', { id: n.id, island: !n.island }); if (ok === false) return toast('islandFull'); await loadNotes(); return; }
   if (act === 'del') {
     if (!await ask(t('noteDeleteAsk'))) return;
     await call('deleteNote', { id: n.id }); await loadNotes(); return;

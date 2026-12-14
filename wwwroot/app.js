@@ -11,7 +11,7 @@ const call = (action, data = {}) => new Promise(res => { const id = nextId++; pe
 
 // ---- Settings & i18n ----
 const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, popupOn:true, accent:'auto', rowH:84, alertsOn:true, leadMin:15, repeat:0, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
-  islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandDelay:2, islandNow:true, islandNext:true, islandTimer:true, islandActions:true };
+  islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandNow:true, islandNext:true, islandTimer:true, islandActions:true };
 let S = { ...DEF };
 const I18N = {
   ar: { today:'النهاردة', prev:'السابق', next:'التالي', h:'س', min:'دقيقة', vw:'أسبوع', vm:'شهر', vy:'سنة', vt:'التايمر', vr:'التذكيرات', vn:'ملاحظات', vs:'الإحصائيات', popupOn:'القايمة العلوية',
@@ -42,7 +42,7 @@ Object.assign(I18N.ar, { previewIsland:'جرّب الجزيرة الآن', cont:
   islandPos:'مكان الظهور', pCenter:'الوسط', pLeft:'الشمال', pRight:'اليمين', islandShape:'الشكل', shRound:'حسب الاستدارة', shPill:'كبسولة', shNotch:'ملتصقة بالحافة',
   islandWidth:'العرض', wS:'صغير', wM:'وسط', wL:'كبير', islandDelay:'تختفي بعد', islandNow:'عرض «دلوقتي»', islandNext:'عرض «الجاي»', islandTimer:'عرض التايمر الشغال', islandActions:'أزرار تايمر / تذكير',
   islandHint:'بتظهر لما تحط الماوس على المقبض الصغير في حافة الشاشة العلوية (أو على الحافة نفسها). اسحب لفوق عليها (أو استخدم زر الملاحظة) عشان تكتب ملاحظة سريعة. المقبض تقدر تخفيه أو تغيّر حجمه من هنا.', sec:'ث',
-  islandHandle:'مقبض الظهور', islandHandleSize:'حجم المقبض', space:'الفضاء',
+  islandHandle:'مقبض الظهور', islandHandleSize:'حجم المقبض', islandNotes:'ملاحظات الجزيرة', space:'الفضاء',
   dataTitle:'نسخ احتياطي', dataText:'بياناتك محفوظة على الجهاز بس. لو الجهاز اتفرمت أو البرنامج اتمسح هتروح، فخد نسخة احتياطية من وقت للتاني.',
   exportBtn:'تصدير البيانات', importBtn:'استيراد بيانات', openFolder:'فتح مجلد البيانات',
   importAsk:'الاستيراد هيستبدل كل البيانات الحالية (هتتحفظ نسخة تلقائية قبله). تكمل؟', exported:'تم التصدير', imported:'تم الاستيراد', importBad:'الملف ده مش نسخة صالحة', noNotes:'مفيش ملاحظات', blkDate:'التاريخ', blkLen:'المدة', blkAppts:'المواعيد جوه البلوك', edit:'تعديل' });
@@ -50,7 +50,7 @@ Object.assign(I18N.en, { previewIsland:'Preview island', cont:'Continue', sq:'Sh
   islandPos:'Appears at', pCenter:'Center', pLeft:'Left', pRight:'Right', islandShape:'Shape', shRound:'Follow roundness', shPill:'Pill', shNotch:'Attached to edge',
   islandWidth:'Width', wS:'Small', wM:'Medium', wL:'Large', islandDelay:'Hides after', islandNow:'Show “Now”', islandNext:'Show “Next”', islandTimer:'Show running timer', islandActions:'Timer / reminder buttons',
   islandHint:'It drops down when the mouse rests on the small handle at the top edge (or anywhere on the top edge). Swipe up on it (or use the Note button) for a quick note. You can hide or resize the handle here.', sec:'s',
-  islandHandle:'Hover handle', islandHandleSize:'Handle size', space:'Space',
+  islandHandle:'Hover handle', islandHandleSize:'Handle size', islandNotes:'Island notes', space:'Space',
   dataTitle:'Backup', dataText:'Your data lives on this device only. If the PC is reset or the app is deleted it is gone, so export a backup from time to time.',
   exportBtn:'Export data', importBtn:'Import data', openFolder:'Open data folder',
   importAsk:'Import will replace all current data (an automatic backup is saved first). Continue?', exported:'Exported', imported:'Imported', importBad:'This file is not a valid backup', noNotes:'No notes', blkDate:'Date', blkLen:'Length', blkAppts:'Appointments in this block', edit:'Edit' });
@@ -64,7 +64,7 @@ Object.assign(I18N.ar, {
   stRangeWeek:'الأسبوع الحالي', stRangeMonth:'الشهر الحالي', stRangeCustom:'فترة مخصصة', stPlannedVsDone:'مخطط / مكتمل', stOfTotal:'من الإجمالي',
   noteNew:'ملاحظة جديدة', noteTitlePh:'عنوان الملاحظة', noteBodyPh:'اكتب ملاحظتك هنا…', noteSearchPh:'ابحث في الملاحظات…', noteSaved:'تم حفظ الملاحظة',
   noteEdit:'تعديل الملاحظة', noteBody:'الملاحظة', noteEmpty:'اكتب حاجة الأول', noteNoResults:'مفيش ملاحظات مطابقة', noteCount:'ملاحظات',
-  untitledNote:'ملاحظة بدون عنوان', notePin:'تثبيت', noteUnpin:'إلغاء التثبيت', noteDeleteAsk:'تمسح الملاحظة دي؟', pinned:'مثبتة', updated:'آخر تعديل',
+  untitledNote:'ملاحظة بدون عنوان', notePin:'تثبيت', noteUnpin:'إلغاء التثبيت', noteIsland:'إظهار في الجزيرة العلوية', islandFull:'الجزيرة العلوية تستوعب ٣ ملاحظات كحد أقصى', noteDeleteAsk:'تمسح الملاحظة دي؟', pinned:'مثبتة', updated:'آخر تعديل',
   alarmTest:'جرّب المنبه', timerAlarm:'منبه التايمر', reminderAlarm:'منبه التذكير', alarmHint:'التايمر والتذكيرات بتفتح منبه كامل بصوت متكرر وإطار بينور.'
 });
 Object.assign(I18N.en, {
@@ -77,7 +77,7 @@ Object.assign(I18N.en, {
   stRangeWeek:'This week', stRangeMonth:'This month', stRangeCustom:'Custom range', stPlannedVsDone:'Planned / done', stOfTotal:'of total',
   noteNew:'New note', noteTitlePh:'Note title', noteBodyPh:'Write your note here…', noteSearchPh:'Search notes…', noteSaved:'Note saved',
   noteEdit:'Edit note', noteBody:'Note', noteEmpty:'Write something first', noteNoResults:'No matching notes', noteCount:'notes',
-  untitledNote:'Untitled note', notePin:'Pin', noteUnpin:'Unpin', noteDeleteAsk:'Delete this note?', pinned:'Pinned', updated:'Updated',
+  untitledNote:'Untitled note', notePin:'Pin', noteUnpin:'Unpin', noteIsland:'Show in top island', islandFull:'The top island holds up to 3 notes', noteDeleteAsk:'Delete this note?', pinned:'Pinned', updated:'Updated',
   alarmTest:'Test alarm', timerAlarm:'Timer alarm', reminderAlarm:'Reminder alarm', alarmHint:'Timers and reminders open a full alarm with a looping sound and a flashing frame.'
 });
 const T = () => I18N[S.lang], t = k => T()[k] ?? k;
@@ -97,7 +97,7 @@ const SET = [
   ['rowH', [[64,'sizeS'],[84,'sizeM'],[108,'sizeL']]], ['radius', [[0,'sq'],[4,'sizeS'],[10,'sizeM'],[16,'sizeL'],[24,'sizeXL']]], ['sbSize', [[6,'sizeS'],[10,'sizeM'],[14,'sizeL']]],
   ['showStats', [[true,'on'],[false,'off']]], ['startup', [[true,'on'],[false,'off']]], ['popupOn', [[true,'on'],[false,'off']]],
   ['islandPos', [['left','pLeft'],['center','pCenter'],['right','pRight']]], ['islandShape', [['round','shRound'],['pill','shPill'],['notch','shNotch']]], ['islandWidth', [[380,'wS'],[440,'wM'],[520,'wL']]],
-  ['islandHandle', [[true,'on'],[false,'off']]], ['islandHandleSize', [[40,'sizeS'],[64,'sizeM'],[96,'sizeL']]],
+  ['islandHandle', [[true,'on'],[false,'off']]], ['islandHandleSize', [[40,'sizeS'],[64,'sizeM'],[96,'sizeL']]], ['islandNotes', [[true,'on'],[false,'off']]],
   ['islandDelay', [[1,''],[2,''],[4,''],[8,'']]], ['islandNow', [[true,'on'],[false,'off']]], ['islandNext', [[true,'on'],[false,'off']]], ['islandTimer', [[true,'on'],[false,'off']]], ['islandActions', [[true,'on'],[false,'off']]],
   ['alertsOn', [[true,'on'],[false,'off']]], ['leadMin', [[5,''],[10,''],[15,''],[30,'']]], ['repeat', [[0,'off'],[5,''],[10,'']]],
   ['sound', [[true,'on'],[false,'off']]], ['balloon', [[true,'on'],[false,'off']]]
@@ -561,7 +561,7 @@ $('evSave').onclick = async () => {
 // ---- Settings dialog ----
 const CATS = [['general', 'settings', 'عام', 'General', ['lang','timeFmt','weekStart','startup']], ['look', 'palette', 'المظهر', 'Appearance', ['theme','accent','rowH','radius','sbSize','showStats']],
   ['blocks', 'calendar-clock', 'البلوكس', 'Blocks', ['blockLen']], ['alerts', 'bell', 'التنبيهات', 'Alerts', ['alertsOn','leadMin','repeat','sound','balloon']],
-  ['island', 'sparkles', 'الجزيرة العلوية', 'Top island', ['popupOn','islandPos','islandShape','islandWidth','islandHandle','islandHandleSize','islandDelay','islandNow','islandNext','islandTimer','islandActions']],
+  ['island', 'sparkles', 'الجزيرة العلوية', 'Top island', ['popupOn','islandPos','islandShape','islandWidth','islandHandle','islandHandleSize','islandNotes','islandDelay','islandNow','islandNext','islandTimer','islandActions']],
   ['data', 'database', 'البيانات', 'Data', []]];
 let cat = 'general';
 const catScroll = {};

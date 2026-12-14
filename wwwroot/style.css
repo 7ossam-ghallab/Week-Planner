@@ -504,6 +504,8 @@ html[dir=rtl] .note-card.pinned{box-shadow:inset -3px 0 0 var(--accent),0 6px 18
 .note-card-h button{width:28px;height:28px;padding:0;display:grid;place-items:center;flex:none;border:0;background:transparent;color:var(--dim);box-shadow:none}
 .note-card-h button:hover{color:var(--accent);transform:none}
 .note-card.pinned .note-card-h button{color:var(--accent)}
+.note-card-h button.on{color:var(--accent)}
+.note-card.in-island{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
 .note-card p{margin:0;font-size:13px;line-height:1.55;color:var(--dim);white-space:pre-line;overflow-wrap:anywhere;
   display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .note-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:8px;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}

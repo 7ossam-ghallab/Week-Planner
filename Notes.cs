@@ -42,6 +42,33 @@ public static class NotesService
         return true;
     }
 
+    // At most this many notes are flagged for the Dynamic Island.
+    public const int IslandMax = 3;
+
+    public static bool SetIsland(int id, bool island)
+    {
+        using var db = new AppDb();
+        var n = db.Notes.Find(id);
+        if (n == null) return false;
+        if (island && !n.Island && db.Notes.Count(x => x.Island) >= IslandMax) return false;
+        n.Island = island;
+        db.SaveChanges();
+        Changed?.Invoke();
+        return true;
+    }
+
+    public static bool HasIslandNotes()
+    {
+        using var db = new AppDb();
+        return db.Notes.Any(n => n.Island);
+    }
+
+    public static List<Note> IslandNotes()
+    {
+        using var db = new AppDb();
+        return db.Notes.AsNoTracking().Where(n => n.Island).OrderByDescending(n => n.UpdatedAt).Take(IslandMax).ToList();
+    }
+
     public static List<Note> Snapshot(string? query = null)
     {
         using var db = new AppDb();

@@ -52,6 +52,13 @@ public partial class MainWindow : Window
         if (trayExit != null) trayExit.Text = ar ? "خروج" : "Exit";
     }
     public void ShowMain() { Show(); WindowState = WindowState.Normal; Activate(); }
+    public async void OpenNotesView()
+    {
+        // Give the window/WebView a moment to become visible before scripting into the page.
+        await Task.Delay(300);
+        try { if (Web.CoreWebView2 != null) await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#views button[data-v=notes]')?.click();"); }
+        catch (Exception ex) { App.Log(ex); }
+    }
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!exiting) { e.Cancel = true; Hide(); } base.OnClosing(e); }
 
     // In dev the wwwroot folder sits beside the exe. In the single-file release exe there is
@@ -155,6 +162,7 @@ public partial class MainWindow : Window
             "getTime" => TimeService.Snapshot(),
             "getNotes" => NotesService.Snapshot(data.TryGetProperty("query", out var nq) ? nq.GetString() : null),
             "addNote" => NotesService.Add(data.TryGetProperty("title", out var nt) ? nt.GetString() ?? "" : "", data.TryGetProperty("body", out var nb) ? nb.GetString() ?? "" : ""),
+            "setNoteIsland" => NotesService.SetIsland(data.GetProperty("id").GetInt32(), data.GetProperty("island").GetBoolean()),
             "updateNote" => NotesService.Update(data.GetProperty("id").GetInt32(),
                 data.TryGetProperty("title", out var ut) ? ut.GetString() ?? "" : "",
                 data.TryGetProperty("body", out var ub) ? ub.GetString() ?? "" : "",
