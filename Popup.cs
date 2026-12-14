@@ -40,38 +40,39 @@ static class Ui
     public static SolidColorBrush On(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 168 ? Hex("#10141A") : Hex("#FFFFFF");
 
     const string Ns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
-    public static Style ButtonStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='Button'><Setter Property='Cursor' Value='Hand'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='b' Background='{{TemplateBinding Background}}' CornerRadius='{Rad(Inner)}' Padding='{{TemplateBinding Padding}}'><ContentPresenter HorizontalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.78'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.3'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>");
+    public static Style ButtonStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='Button'><Setter Property='Cursor' Value='Hand'/><Setter Property='BorderBrush' Value='Transparent'/><Setter Property='BorderThickness' Value='0'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='b' Background='{{TemplateBinding Background}}' BorderBrush='{{TemplateBinding BorderBrush}}' BorderThickness='{{TemplateBinding BorderThickness}}' CornerRadius='{Rad(Inner)}' Padding='{{TemplateBinding Padding}}'><ContentPresenter HorizontalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.78'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.3'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>");
     public static Style BoxStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='TextBox'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'><Border Background='{{TemplateBinding Background}}' CornerRadius='{Rad(Inner)}' Padding='10,8'><ScrollViewer x:Name='PART_ContentHost'/></Border></ControlTemplate></Setter.Value></Setter></Style>");
     public static TextBlock Text(string s, double size, Brush fg, bool bold = false) => new() { Text = s, FontSize = size, Foreground = fg, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
     public static TextBlock Icon(string g, double size, Brush fg) => new() { Text = g, FontSize = size, Foreground = fg, FontFamily = new FontFamily("Segoe MDL2 Assets"), VerticalAlignment = VerticalAlignment.Center };
     public static Button Btn(string glyph, string text, Action a, string? bg = null)
     {
-        Brush fg = bg == null ? Fg : On(C(bg));
-        Brush back = bg == null ? Soft : Hex(bg);
+        Brush fg = Fg;
+        Brush back = Soft;
         System.Windows.Media.Effects.Effect? fx = null;
+        Brush edge = Brushes.Transparent; double edgeW = 0;
         if (bg != null)
         {
-            // Primary button: mirrors the timer page's "Start" button (the web UI's .pri) —
-            // a 135° accent gradient with a soft accent glow behind it.
-            var c = C(bg);
-            if (Space)
-            {
-                // Space primary buttons use a black gradient with a sheen at the top, white label
-                fg = Hex("#FFFFFF");
-                back = new LinearGradientBrush(Color.FromRgb(58, 58, 70), Color.FromRgb(8, 8, 12), new Point(0, 0), new Point(0, 1));
-                fx = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.White, BlurRadius = 8, ShadowDepth = 0, Opacity = 0.18 };
-            }
-            else
-            {
-                var hi = Mix(Colors.White, .12, c); var lo = Mix(Colors.Black, .22, c);
-                back = new LinearGradientBrush(hi, lo, new Point(0, 0), new Point(1, 1));
-                fx = new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = 10, ShadowDepth = 3, Direction = 270, Opacity = 0.35 };
-            }
+            // Primary button: exactly the timer page's "Start" button (the web UI's .pri) —
+            // 135° gradient accent 90%+white -> accent 80%+black, 1px border (transparent,
+            // or #3D3D48 in Space where the primary colour is black), shadow 0 5px 18px accent 38%.
+            var c = Space ? Colors.Black : C(bg);
+            fg = On(c);
+            back = new LinearGradientBrush(Mix(Colors.White, .10, c), Mix(Colors.Black, .20, c), new Point(0, 0), new Point(1, 1));
+            fx = new System.Windows.Media.Effects.DropShadowEffect { Color = c, BlurRadius = 18, ShadowDepth = 5, Direction = 270, Opacity = 0.38 };
+            edge = Space ? Hex("#3D3D48") : Brushes.Transparent; edgeW = 1;
         }
         var p = new StackPanel { Orientation = Orientation.Horizontal };
         p.Children.Add(Icon(glyph, 12, fg));
         var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
-        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3), Background = back, Effect = fx };
+        if (bg != null) label.FontWeight = FontWeights.Bold; // .pri is font-weight 750
+        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(13, 8, 13, 8), Margin = new Thickness(3), Background = back, Effect = fx, BorderBrush = edge, BorderThickness = new Thickness(edgeW) };
+        if (bg != null)
+        {
+            // web button hover lift: translateY(-1px)
+            var tr = new TranslateTransform(); b.RenderTransform = tr;
+            b.MouseEnter += (_, _) => tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-1, TimeSpan.FromMilliseconds(160)));
+            b.MouseLeave += (_, _) => tr.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(160)));
+        }
         b.Click += (_, _) => a(); return b;
     }
     // Secondary button with a white, glowing background (the island's alternate style).
@@ -85,7 +86,7 @@ static class Ui
         var p = new StackPanel { Orientation = Orientation.Horizontal };
         p.Children.Add(Icon(glyph, 12, fg));
         var label = Text(text, 13, fg, true); label.Margin = new Thickness(7, 0, 7, 0); p.Children.Add(label);
-        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(3), Background = back, Effect = glow };
+        var b = new Button { Content = p, Style = ButtonStyle, Padding = new Thickness(13, 8, 13, 8), Margin = new Thickness(3), Background = back, Effect = glow };
         b.Click += (_, _) => a(); return b;
     }
     public static Button IconBtn(string glyph, Action a)
