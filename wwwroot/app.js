@@ -10,13 +10,13 @@ if (wv) wv.addEventListener('message', e => {
 const call = (action, data = {}) => new Promise(res => { const id = nextId++; pending.set(id, res); wv.postMessage({ id, action, data }); });
 
 // ---- Settings & i18n ----
-const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, popupOn:true, accent:'auto', rowH:84, alertsOn:true, leadMin:15, repeat:0, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
+const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, quitOnClose:false, popupOn:true, accent:'auto', rowH:84, alertsOn:true, leadMin:15, repeat:0, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
   islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandNow:true, islandNext:true, islandTimer:true, islandActions:true };
 let S = { ...DEF };
 const I18N = {
   ar: { today:'النهاردة', prev:'السابق', next:'التالي', h:'س', min:'دقيقة', vw:'أسبوع', vm:'شهر', vy:'سنة', vt:'التايمر', vr:'التذكيرات', vn:'ملاحظات', vs:'الإحصائيات', popupOn:'القايمة العلوية',
     settings:'الإعدادات', close:'تم', theme:'المظهر', dark:'داكن', light:'فاتح', lang:'اللغة', timeFmt:'نظام الوقت', h12:'12 ساعة', h24:'24 ساعة',
-    weekStart:'بداية الأسبوع', d6:'السبت', d0:'الأحد', d1:'الاثنين', blockLen:'مدة البلوك الافتراضية', startup:'التشغيل مع الويندوز', on:'شغّال', off:'مقفول',
+    weekStart:'بداية الأسبوع', d6:'السبت', d0:'الأحد', d1:'الاثنين', blockLen:'مدة البلوك الافتراضية', startup:'التشغيل مع الويندوز', quitOnClose:'إنهاء البرنامج عند الإغلاق', on:'شغّال', off:'مقفول',
     accent:'لون التمييز', auto:'تلقائي', tpIcon:'الأيقونة', rowH:'ارتفاع الأيام', sbSize:'سُمك شريط التمرير', radius:'استدارة الحواف', sizeS:'صغير', sizeM:'وسط', sizeL:'كبير', showStats:'عرض الإحصائيات',
     am:'ص', pm:'م', del:'حذف', addEv:'إضافة معاد', clash:'فيه بلوك تاني في المكان ده', clash2:'البلوك بيتداخل مع بلوك تاني',
     evNew:'معاد جديد', evEdit:'تعديل المعاد', evTitle:'العنوان', evTime:'الوقت', evDur:'المدة', save:'حفظ', cancel:'إلغاء', evOut:'المعاد لازم يفضل جوه البلوك', evClash:'فيه معاد تاني في الوقت ده',
@@ -24,7 +24,7 @@ const I18N = {
     stW:'وقت الأسبوع', stM:'وقت الشهر', stY:'وقت السنة', appts:'المواعيد', ok:'حضرت', missed:'فاتك', skipped:'فاتني', pend:'مستني', total:'الإجمالي' },
   en: { today:'Today', prev:'Previous', next:'Next', h:'h', min:'min', vw:'Week', vm:'Month', vy:'Year', vt:'Timer', vr:'Reminders', vn:'Notes', vs:'Statistics', popupOn:'Top popup',
     settings:'Settings', close:'Done', theme:'Theme', dark:'Dark', light:'Light', lang:'Language', timeFmt:'Time format', h12:'12-hour', h24:'24-hour',
-    weekStart:'Week starts on', d6:'Saturday', d0:'Sunday', d1:'Monday', blockLen:'Default block length', startup:'Start with Windows', on:'On', off:'Off',
+    weekStart:'Week starts on', d6:'Saturday', d0:'Sunday', d1:'Monday', blockLen:'Default block length', startup:'Start with Windows', quitOnClose:'Quit completely on close', on:'On', off:'Off',
     accent:'Primary color', auto:'Auto', tpIcon:'Block icon', rowH:'Day row height', sbSize:'Scrollbar thickness', radius:'Corner roundness', sizeS:'Small', sizeM:'Medium', sizeL:'Large', showStats:'Show statistics',
     am:'AM', pm:'PM', del:'Delete', addEv:'Add appointment', clash:'Another block is already there', clash2:'The block overlaps another block',
     evNew:'New appointment', evEdit:'Edit appointment', evTitle:'Title', evTime:'Time', evDur:'Duration', save:'Save', cancel:'Cancel', evOut:'The appointment must stay inside the block', evClash:'Another appointment is at that time',
@@ -95,7 +95,7 @@ const SET = [
   ['timeFmt', [['12','h12'],['24','h24']]], ['weekStart', [[6,'d6'],[0,'d0'],[1,'d1']]],
   ['blockLen', [[60,''],[90,''],[120,''],[180,'']]],
   ['rowH', [[64,'sizeS'],[84,'sizeM'],[108,'sizeL']]], ['radius', [[0,'sq'],[4,'sizeS'],[10,'sizeM'],[16,'sizeL'],[24,'sizeXL']]], ['sbSize', [[6,'sizeS'],[10,'sizeM'],[14,'sizeL']]],
-  ['showStats', [[true,'on'],[false,'off']]], ['startup', [[true,'on'],[false,'off']]], ['popupOn', [[true,'on'],[false,'off']]],
+  ['showStats', [[true,'on'],[false,'off']]], ['startup', [[true,'on'],[false,'off']]], ['quitOnClose', [[true,'on'],[false,'off']]], ['popupOn', [[true,'on'],[false,'off']]],
   ['islandPos', [['left','pLeft'],['center','pCenter'],['right','pRight']]], ['islandShape', [['round','shRound'],['pill','shPill'],['notch','shNotch']]], ['islandWidth', [[380,'wS'],[440,'wM'],[520,'wL']]],
   ['islandHandle', [[true,'on'],[false,'off']]], ['islandHandleSize', [[40,'sizeS'],[64,'sizeM'],[96,'sizeL']]], ['islandNotes', [[true,'on'],[false,'off']]],
   ['islandDelay', [[1,''],[2,''],[4,''],[8,'']]], ['islandNow', [[true,'on'],[false,'off']]], ['islandNext', [[true,'on'],[false,'off']]], ['islandTimer', [[true,'on'],[false,'off']]], ['islandActions', [[true,'on'],[false,'off']]],
@@ -571,7 +571,7 @@ $('evSave').onclick = async () => {
 };
 
 // ---- Settings dialog ----
-const CATS = [['general', 'settings', 'عام', 'General', ['lang','timeFmt','weekStart','startup']], ['look', 'palette', 'المظهر', 'Appearance', ['theme','accent','rowH','radius','sbSize','showStats']],
+const CATS = [['general', 'settings', 'عام', 'General', ['lang','timeFmt','weekStart','startup','quitOnClose']], ['look', 'palette', 'المظهر', 'Appearance', ['theme','accent','rowH','radius','sbSize','showStats']],
   ['blocks', 'calendar-clock', 'البلوكس', 'Blocks', ['blockLen']], ['alerts', 'bell', 'التنبيهات', 'Alerts', ['alertsOn','leadMin','repeat','sound','balloon']],
   ['island', 'sparkles', 'الجزيرة العلوية', 'Top island', ['popupOn','islandPos','islandShape','islandWidth','islandHandle','islandHandleSize','islandNotes','islandDelay','islandNow','islandNext','islandTimer','islandActions']],
   ['data', 'database', 'البيانات', 'Data', []]];

@@ -59,7 +59,15 @@ public partial class MainWindow : Window
         try { if (Web.CoreWebView2 != null) await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#views button[data-v=notes]')?.click();"); }
         catch (Exception ex) { App.Log(ex); }
     }
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e) { if (!exiting) { e.Cancel = true; Hide(); } base.OnClosing(e); }
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        // By default closing the window only hides it to the tray. With "Quit completely on
+        // close" enabled in Settings, the X button (and Alt+F4) shut the app down for real,
+        // so nothing keeps running in the background.
+        if (!exiting && !AppSettings.Get("quitOnClose", false)) { e.Cancel = true; Hide(); }
+        else { exiting = true; tray.Dispose(); }
+        base.OnClosing(e);
+    }
 
     // In dev the wwwroot folder sits beside the exe. In the single-file release exe there is
     // no folder beside it (content is not extracted to a real folder WebView2 can map), so the
