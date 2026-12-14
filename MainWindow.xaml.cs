@@ -281,7 +281,7 @@ public partial class MainWindow : Window
             }
         db.SaveChanges();
         if (b.Status == "Cancelled") foreach (var q in db.QuickEvents.Where(q => q.BlockId == b.Id).ToList()) Alerts.Close(q.Id);
-        if (b.Status == "Done" && oldStatus != "Done") Toasts.Show(AppSettings.Lang() == "ar" ? "برافو، خلصت المهمة" : "Nice, task done", db.BlockTypes.Find(b.TypeId)?.Name ?? "", seconds: 5);
+        if (b.Status == "Done" && oldStatus != "Done") Toasts.Show(AppSettings.Lang() == "ar" ? "برافو، خلصت المهمة" : "Nice, task done", Ui.TypeName(db.BlockTypes.Find(b.TypeId)?.Name ?? ""), seconds: 5);
         return true;
     }
 

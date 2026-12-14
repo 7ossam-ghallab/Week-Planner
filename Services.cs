@@ -50,14 +50,14 @@ public static class Alerts
     public static Action<int, string>? Resolve;
     public static Action<string, string>? Balloon;
     static readonly Dictionary<int, DateTime> last = new();
-    static readonly Dictionary<int, (string kind, Window w)> open = new();
+    static readonly Dictionary<int, (string kind, Window w, string lang)> open = new();
     static readonly HashSet<int> dismissed = new();
     static SolidColorBrush Hex(string h) => (SolidColorBrush)new BrushConverter().ConvertFromString(h)!;
 
     static void Restack()
     {
         var wa = SystemParameters.WorkArea; double y = wa.Bottom - 6;
-        foreach (var (_, w) in open.Values) { if (!w.IsLoaded) continue; y -= w.ActualHeight + 10; w.Left = wa.Right - w.ActualWidth - 16; w.Top = y; }
+        foreach (var (_, w, _) in open.Values) { if (!w.IsLoaded) continue; y -= w.ActualHeight + 10; w.Left = wa.Right - w.ActualWidth - 16; w.Top = y; }
     }
 
     static int seq = -1000;
@@ -74,7 +74,7 @@ public static class Alerts
             Content = Ui.NotifyBox(panel, Hex(bg), ar) };
         b.Click += (_, _) => w.Close(); panel.Children.Add(b);
         w.Loaded += (_, _) => Restack(); w.Closed += (_, _) => { open.Remove(id); Restack(); };
-        open[id] = ("Note", w); w.Show();
+        open[id] = ("Note", w, AppSettings.Lang()); w.Show();
         if (seconds > 0) { var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) }; t.Tick += (_, _) => { t.Stop(); w.Close(); }; t.Start(); }
     }
 
@@ -89,7 +89,9 @@ public static class Alerts
         if (kind == "Warned" && dismissed.Contains(q.Id)) return;
         if (open.TryGetValue(q.Id, out var cur))
         {
-            if (cur.kind == kind)
+            // Same alert already showing in the current language: keep it (repeat flash handled below).
+            // A language switch closes it so the rebuilt window speaks the new language.
+            if (cur.kind == kind && cur.lang == lang)
             {
                 if (repeat > 0 && kind == "Missed" && last.TryGetValue(q.Id, out var lt) && (DateTime.Now - lt).TotalMinutes >= repeat)
                 { last[q.Id] = DateTime.Now; cur.w.Topmost = false; cur.w.Topmost = true; if (sound) System.Media.SystemSounds.Exclamation.Play(); }
@@ -120,7 +122,7 @@ public static class Alerts
         if (red) { Btn(ar ? "حضرت" : "Attended", () => Resolve?.Invoke(q.Id, "Confirmed"), true); Btn(ar ? "فاتني" : "Skip", () => Resolve?.Invoke(q.Id, "Skipped")); }
         else Btn(ar ? "تمام" : "OK", () => dismissed.Add(q.Id), true);
         w.Closed += (_, _) => { if (open.TryGetValue(q.Id, out var c) && c.w == w) open.Remove(q.Id); Restack(); };
-        open[q.Id] = (kind, w); last[q.Id] = DateTime.Now; w.Loaded += (_, _) => Restack(); w.Show();
+        open[q.Id] = (kind, w, lang); last[q.Id] = DateTime.Now; w.Loaded += (_, _) => Restack(); w.Show();
         if (sound) (red ? System.Media.SystemSounds.Exclamation : System.Media.SystemSounds.Asterisk).Play();
         Balloon?.Invoke(q.Title == "" ? (ar ? "معاد" : "Event") : q.Title, red ? (ar ? "فاتك المعاد" : "You missed this") : (ar ? "المعاد قرّب" : "Coming up soon"));
     }

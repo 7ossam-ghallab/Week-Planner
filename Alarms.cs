@@ -114,7 +114,7 @@ sealed class AlarmWindow : Window
         live.Tick += (_, _) => clock.Text = ClockText();
         live.Start();
         string ClockText() => DateTime.Now.ToString(AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm:ss" : "h:mm:ss tt",
-            CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US"));
+            CultureInfo.GetCultureInfo(AppSettings.Lang() == "ar" ? "ar-EG" : "en-US"));
 
         var name = Ui.Text(string.IsNullOrWhiteSpace(title) ? (kind == "timer" ? (ar ? "تايمر" : "Timer") : (ar ? "تذكير" : "Reminder")) : title, 22, Ui.Fg, true);
         name.HorizontalAlignment = HorizontalAlignment.Center; name.TextAlignment = TextAlignment.Center; name.Margin = new Thickness(0, 8, 0, 4);

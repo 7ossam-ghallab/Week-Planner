@@ -38,6 +38,8 @@ static class Ui
     public static SolidColorBrush Dim => Space ? Hex("#9A9AA6") : new(Mix(AccentC, Light ? .12 : .14, C(Light ? "#667389" : "#9AA5B5")));
     // readable text colour on top of a coloured background
     public static SolidColorBrush On(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) > 168 ? Hex("#10141A") : Hex("#FFFFFF");
+    // Seeded type names are stored in Arabic; show them in the app's language, like the web UI does.
+    public static string TypeName(string name) => AppSettings.Lang() == "en" ? name switch { "دراسة" => "Study", "شغل" => "Work", "رياضة" => "Exercise", "راحة" => "Rest", _ => name } : name;
 
     const string Ns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
     public static Style ButtonStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='Button'><Setter Property='Cursor' Value='Hand'/><Setter Property='BorderBrush' Value='Transparent'/><Setter Property='BorderThickness' Value='0'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='b' Background='{{TemplateBinding Background}}' BorderBrush='{{TemplateBinding BorderBrush}}' BorderThickness='{{TemplateBinding BorderThickness}}' CornerRadius='{Rad(Inner)}' Padding='{{TemplateBinding Padding}}'><ContentPresenter HorizontalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.78'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.3'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>");
@@ -167,7 +169,9 @@ public class TopPopup : Window
     readonly TranslateTransform slide = new();
     TextBlock? clock; ProgressBar? bar;
     DateTime? enter, left; DateTime drawn;
-    bool ar;
+    // Always read the current language live, so a language switch is reflected immediately.
+    bool Ar => AppSettings.Lang() == "ar";
+    string builtLang = "";
     readonly IslandHandle handle = new();
 
     public TopPopup()
@@ -182,16 +186,7 @@ public class TopPopup : Window
         Content = root;
         TimeService.Changed += () => { if (IsVisible) Refresh(); };
         NotesService.Changed += () => { if (IsVisible) Refresh(); };
-        IsVisibleChanged += (_, _) =>
-        {
-            if (!IsVisible) return;
-            actions.Children.Clear();
-            if (!AppSettings.Get("islandActions", true)) return;
-            actions.Children.Add(Ui.Btn(Ui.Stopwatch, ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
-            actions.Children.Add(Ui.GlowBtn(Ui.Bell, ar ? "تذكير" : "Reminder", ReminderForm));
-            actions.Children.Add(Ui.Btn("\uE945", ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
-            actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), ar ? "ملاحظة" : "Note", NoteForm));
-        };
+        IsVisibleChanged += (_, _) => { if (IsVisible) SyncLang(); };
         // swipe up on the island = quick note
         IsManipulationEnabled = true;
         ManipulationDelta += (_, e) => { if (e.DeltaManipulation.Translation.Y < -16 && IsVisible && Keyboard.FocusedElement is not TextBox) NoteForm(); };
@@ -214,6 +209,22 @@ public class TopPopup : Window
     static bool HasIslandContent() => AppSettings.Get("islandNow", true) || AppSettings.Get("islandNext", true) || AppSettings.Get("islandActions", true)
         || (AppSettings.Get("islandTimer", true) && TimeService.Active() != null)
         || (AppSettings.Get("islandNotes", true) && NotesService.HasIslandNotes());
+
+    // Rebuilds language-dependent island chrome (action buttons, any open form) when the
+    // app language has changed since they were built.
+    void SyncLang()
+    {
+        var lang = AppSettings.Lang();
+        if (lang == builtLang) return;
+        builtLang = lang;
+        form.Children.Clear();
+        actions.Children.Clear();
+        if (!AppSettings.Get("islandActions", true)) return;
+        actions.Children.Add(Ui.Btn(Ui.Stopwatch, Ar ? "تايمر" : "Timer", TimerForm, Ui.AccentHex));
+        actions.Children.Add(Ui.GlowBtn(Ui.Bell, Ar ? "تذكير" : "Reminder", ReminderForm));
+        actions.Children.Add(Ui.Btn("\uE945", Ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
+        actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), Ar ? "ملاحظة" : "Note", NoteForm));
+    }
 
     void ShowIsland()
     {
@@ -268,7 +279,7 @@ public class TopPopup : Window
     static string Span(int s) => $"{s / 3600:00}:{s / 60 % 60:00}:{s % 60:00}";
     static string Clock(int min) => DateTime.Today.AddMinutes(min).ToString(AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm" : "h:mm tt",
         CultureInfo.GetCultureInfo(AppSettings.Lang() == "ar" ? "ar-EG" : "en-US"));
-    string Mins(int m) => m >= 60 ? $"{m / 60} {(ar ? "س" : "h")} {m % 60} {(ar ? "د" : "m")}" : $"{m} {(ar ? "دقيقة" : "min")}";
+    string Mins(int m) => m >= 60 ? $"{m / 60} {(Ar ? "س" : "h")} {m % 60} {(Ar ? "د" : "m")}" : $"{m} {(Ar ? "دقيقة" : "min")}";
 
     // Plain-text snippet of a note body (which may hold sanitized HTML from the rich editor).
     static string Snippet(string? body)
@@ -299,9 +310,9 @@ public class TopPopup : Window
 
     void Refresh()
     {
-        drawn = DateTime.Now; ar = AppSettings.Lang() == "ar";
+        drawn = DateTime.Now; SyncLang();
         ApplyLook(); Width = IslandWidth; if (IsVisible) Left = PlaceLeft(Width);
-        FlowDirection = ar ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        FlowDirection = Ar ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         using var db = new AppDb();
         var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); int nm = (int)DateTime.Now.TimeOfDay.TotalMinutes;
         var list = db.Blocks.Where(b => b.Date.CompareTo(today) >= 0 && b.Status != "Cancelled").ToList().OrderBy(b => b.Date).ThenBy(b => b.StartMin).ToList();
@@ -317,18 +328,18 @@ public class TopPopup : Window
             h.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
             h.Children.Add(Ui.Text(head, 11, Ui.Dim));
             p.Children.Add(h);
-            p.Children.Add(Ui.Text(b == null ? empty : type?.Name ?? "?", 18, Ui.Fg, true));
+            p.Children.Add(Ui.Text(b == null ? empty : Ui.TypeName(type?.Name ?? "?"), 18, Ui.Fg, true));
             if (b != null) p.Children.Add(Ui.Text(detail, 12, Ui.Dim));
             if (progress != null) p.Children.Add(Ui.Bar(progress.Value, color));
             info.Children.Add(Ui.Card(p));
         }
         if (AppSettings.Get("islandNow", true))
-            Section(cur, ar ? "دلوقتي" : "Now", ar ? "مفيش حاجة دلوقتي" : "Nothing right now",
-                cur == null ? "" : $"{Clock(cur.StartMin)} – {Clock(cur.EndMin)}  |  {(ar ? "فاضل" : "left")} {Mins(cur.EndMin - nm)}",
+            Section(cur, Ar ? "دلوقتي" : "Now", Ar ? "مفيش حاجة دلوقتي" : "Nothing right now",
+                cur == null ? "" : $"{Clock(cur.StartMin)} – {Clock(cur.EndMin)}  |  {(Ar ? "فاضل" : "left")} {Mins(cur.EndMin - nm)}",
                 cur == null ? null : (double)(nm - cur.StartMin) / (cur.EndMin - cur.StartMin));
         if (AppSettings.Get("islandNext", true))
-            Section(next, ar ? "الجاي" : "Next", ar ? "مفيش بلوك جاي" : "No upcoming block",
-                next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
+            Section(next, Ar ? "الجاي" : "Next", Ar ? "مفيش بلوك جاي" : "No upcoming block",
+                next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(Ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
 
         // Notes flagged for the island (at most three), newest first. Clicking one opens the Notes page.
         notesBox.Children.Clear();
@@ -340,9 +351,9 @@ public class TopPopup : Window
                 var h = new StackPanel { Orientation = Orientation.Horizontal };
                 var noteIcon = Ui.PaperIcon(Ui.Dim, 11); noteIcon.Margin = new Thickness(0, 0, 7, 0);
                 h.Children.Add(noteIcon);
-                h.Children.Add(Ui.Text(ar ? "ملاحظة" : "Note", 11, Ui.Dim));
+                h.Children.Add(Ui.Text(Ar ? "ملاحظة" : "Note", 11, Ui.Dim));
                 p.Children.Add(h);
-                p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
+                p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
                 var snip = Snippet(n.Body);
                 if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
                 var card = Ui.Card(p);
@@ -361,8 +372,8 @@ public class TopPopup : Window
         bar = Ui.Bar((double)TimeService.Left(t) / t.DurationSec, Ui.Accent); box.Children.Add(bar);
         var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
         bool run = t.Status == "Running";
-        row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (ar ? "إيقاف مؤقت" : "Pause") : (ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume"), Ui.AccentHex));
-        row.Children.Add(Ui.Btn(Ui.Stop, ar ? "إنهاء" : "Stop", () => TimeService.Act(t.Id, "Stop")));
+        row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (Ar ? "إيقاف مؤقت" : "Pause") : (Ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume"), Ui.AccentHex));
+        row.Children.Add(Ui.Btn(Ui.Stop, Ar ? "إنهاء" : "Stop", () => TimeService.Act(t.Id, "Stop")));
         box.Children.Add(row);
         timerBox.Children.Add(Ui.Card(box));
     }
@@ -376,12 +387,12 @@ public class TopPopup : Window
     void TimerForm()
     {
         form.Children.Clear();
-        var title = Field(ar ? "العنوان (اختياري)" : "Title (optional)", "");
-        var min = Field(ar ? "المدة بالدقايق" : "Minutes", "25");
+        var title = Field(Ar ? "العنوان (اختياري)" : "Title (optional)", "");
+        var min = Field(Ar ? "المدة بالدقايق" : "Minutes", "25");
         var chips = new UniformGrid { Columns = 4 };
         foreach (var n in new[] { 5, 15, 25, 45 }) chips.Children.Add(Ui.Btn(Ui.Stopwatch, n.ToString(), () => min.Text = n.ToString()));
         form.Children.Add(chips);
-        form.Children.Add(Ui.Btn(Ui.Play, ar ? "ابدأ" : "Start", () =>
+        form.Children.Add(Ui.Btn(Ui.Play, Ar ? "ابدأ" : "Start", () =>
         {
             if (!int.TryParse(min.Text, out var n) || n <= 0 || n > 1440) { min.Focus(); min.SelectAll(); return; }
             form.Children.Clear(); TimeService.Start(title.Text.Trim(), n * 60);
@@ -392,7 +403,7 @@ public class TopPopup : Window
     FrameworkElement MiniCal(Func<DateTime> get, Action<DateTime> set)
     {
         var box = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var ci = CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US");
+        var ci = CultureInfo.GetCultureInfo(Ar ? "ar-EG" : "en-US");
         var shown = new DateTime(get().Year, get().Month, 1);
         int ws = AppSettings.Get("weekStart", 6);
         void Draw()
@@ -402,8 +413,8 @@ public class TopPopup : Window
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.ColumnDefinitions.Add(new ColumnDefinition());
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var prev = Ui.IconBtn(ar ? "\uE76C" : "\uE76B", () => { shown = shown.AddMonths(-1); Draw(); });
-            var next = Ui.IconBtn(ar ? "\uE76B" : "\uE76C", () => { shown = shown.AddMonths(1); Draw(); });
+            var prev = Ui.IconBtn(Ar ? "\uE76C" : "\uE76B", () => { shown = shown.AddMonths(-1); Draw(); });
+            var next = Ui.IconBtn(Ar ? "\uE76B" : "\uE76C", () => { shown = shown.AddMonths(1); Draw(); });
             var title = Ui.Text(shown.ToString("MMMM yyyy", ci), 13, Ui.Fg, true); title.HorizontalAlignment = HorizontalAlignment.Center; title.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(title, 1); Grid.SetColumn(next, 2);
             head.Children.Add(prev); head.Children.Add(title); head.Children.Add(next);
@@ -441,7 +452,7 @@ public class TopPopup : Window
             int h = min / 60;
             hT.Text = h24 ? h.ToString("00") : (h % 12 == 0 ? 12 : h % 12).ToString();
             mT.Text = (min % 60).ToString("00");
-            apT.Text = h < 12 ? (ar ? "ص" : "AM") : (ar ? "م" : "PM");
+            apT.Text = h < 12 ? (Ar ? "ص" : "AM") : (Ar ? "م" : "PM");
             changed(min);
         }
         void StepH(int d) { min = ((min + d * 60) % 1440 + 1440) % 1440; Show(); }
@@ -470,21 +481,21 @@ public class TopPopup : Window
     void ReminderForm()
     {
         form.Children.Clear();
-        var title = Field(ar ? "فكرني بإيه" : "Remind me to", "");
+        var title = Field(Ar ? "فكرني بإيه" : "Remind me to", "");
         var due = DateTime.Now.AddMinutes(30); var day = due.Date;
         int mins = Math.Min(1439, (int)Math.Ceiling(due.TimeOfDay.TotalMinutes / 5) * 5);
-        var ci = CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US");
-        string Label(DateTime d) => (ar ? "التاريخ: " : "Date: ") + d.ToString("ddd d MMM yyyy", ci);
+        var ci = CultureInfo.GetCultureInfo(Ar ? "ar-EG" : "en-US");
+        string Label(DateTime d) => (Ar ? "التاريخ: " : "Date: ") + d.ToString("ddd d MMM yyyy", ci);
         var pick = new Button { Content = Ui.Text(Label(day), 13, Ui.Fg), Style = Ui.ButtonStyle, Background = Ui.Soft, Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0) };
         var calHost = new Border { Visibility = Visibility.Collapsed };
         pick.Click += (_, _) => calHost.Visibility = calHost.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
         calHost.Child = MiniCal(() => day, d => { day = d; pick.Content = Ui.Text(Label(d), 13, Ui.Fg); calHost.Visibility = Visibility.Collapsed; });
         form.Children.Add(pick); form.Children.Add(calHost);
-        var tl = Ui.Text(ar ? "الوقت" : "Time", 12, Ui.Dim); tl.Margin = new Thickness(3, 10, 3, 4); form.Children.Add(tl);
+        var tl = Ui.Text(Ar ? "الوقت" : "Time", 12, Ui.Dim); tl.Margin = new Thickness(3, 10, 3, 4); form.Children.Add(tl);
         form.Children.Add(TimeBox(mins, v => mins = v));
-        var warn = Ui.Text(ar ? "الوقت ده عدّى، اختار وقت جاي" : "That time has already passed", 12, Ui.Hex("#E5484D")); warn.Visibility = Visibility.Collapsed; warn.Margin = new Thickness(3, 0, 3, 6);
+        var warn = Ui.Text(Ar ? "الوقت ده عدّى، اختار وقت جاي" : "That time has already passed", 12, Ui.Hex("#E5484D")); warn.Visibility = Visibility.Collapsed; warn.Margin = new Thickness(3, 0, 3, 6);
         form.Children.Add(warn);
-        form.Children.Add(Ui.Btn(Ui.Check, ar ? "ضيف التذكير" : "Add reminder", () =>
+        form.Children.Add(Ui.Btn(Ui.Check, Ar ? "ضيف التذكير" : "Add reminder", () =>
         {
             var at = day + TimeSpan.FromMinutes(mins);
             if (at <= DateTime.Now) { warn.Visibility = Visibility.Visible; return; }
@@ -494,12 +505,12 @@ public class TopPopup : Window
     void FastForm()
     {
         form.Children.Clear();
-        var title = Field(ar ? "فكرني بإيه" : "Remind me to", "");
-        var min = Field(ar ? "بعد كام دقيقة" : "In how many minutes", "10");
+        var title = Field(Ar ? "فكرني بإيه" : "Remind me to", "");
+        var min = Field(Ar ? "بعد كام دقيقة" : "In how many minutes", "10");
         var chips = new UniformGrid { Columns = 4 };
         foreach (var n in new[] { 5, 10, 30, 60 }) chips.Children.Add(Ui.Btn("\uE945", n.ToString(), () => min.Text = n.ToString()));
         form.Children.Add(chips);
-        form.Children.Add(Ui.Btn(Ui.Check, ar ? "فكرني" : "Remind me", () =>
+        form.Children.Add(Ui.Btn(Ui.Check, Ar ? "فكرني" : "Remind me", () =>
         {
             if (!int.TryParse(min.Text, out var n) || n <= 0 || n > 1440) { min.Focus(); min.SelectAll(); return; }
             form.Children.Clear(); TimeService.Remind(title.Text.Trim(), TimeService.Now + n * 60000L, true);
@@ -511,9 +522,9 @@ public class TopPopup : Window
     void NoteForm()
     {
         form.Children.Clear();
-        var head = Ui.Text(ar ? "ملاحظة سريعة" : "Quick note", 15, Ui.Fg, true); head.Margin = new Thickness(3, 2, 3, 2); form.Children.Add(head);
-        var title = Field(ar ? "العنوان (اختياري)" : "Title (optional)", "");
-        var label = Ui.Text(ar ? "الملاحظة" : "Note", 12, Ui.Dim); label.Margin = new Thickness(3, 6, 3, 4); form.Children.Add(label);
+        var head = Ui.Text(Ar ? "ملاحظة سريعة" : "Quick note", 15, Ui.Fg, true); head.Margin = new Thickness(3, 2, 3, 2); form.Children.Add(head);
+        var title = Field(Ar ? "العنوان (اختياري)" : "Title (optional)", "");
+        var label = Ui.Text(Ar ? "الملاحظة" : "Note", 12, Ui.Dim); label.Margin = new Thickness(3, 6, 3, 4); form.Children.Add(label);
         var body = new TextBox
         {
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 92, MaxHeight = 140,
@@ -523,7 +534,7 @@ public class TopPopup : Window
         form.Children.Add(body);
         var status = Ui.Text("", 12, Ui.Hex("#30A46C")); status.Margin = new Thickness(3, 2, 3, 0); status.Visibility = Visibility.Collapsed;
         form.Children.Add(status);
-        form.Children.Add(Ui.Btn(Ui.Check, ar ? "احفظ الملاحظة" : "Save note", () =>
+        form.Children.Add(Ui.Btn(Ui.Check, Ar ? "احفظ الملاحظة" : "Save note", () =>
         {
             var t = title.Text.Trim(); var text = body.Text.Trim();
             if (t == "" && text == "") { body.Focus(); return; }
@@ -531,7 +542,7 @@ public class TopPopup : Window
             if (t.Length > 80) t = t[..80];
             NotesService.Add(t, text);
             title.Text = ""; body.Text = "";
-            status.Text = ar ? "تم حفظ الملاحظة ✓" : "Note saved ✓";
+            status.Text = Ar ? "تم حفظ الملاحظة ✓" : "Note saved ✓";
             status.Visibility = Visibility.Visible;
         }, Ui.AccentHex));
         body.Focus();
