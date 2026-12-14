@@ -56,7 +56,7 @@ Object.assign(I18N.en, { previewIsland:'Preview island', cont:'Continue', sq:'Sh
   importAsk:'Import will replace all current data (an automatic backup is saved first). Continue?', exported:'Exported', imported:'Imported', importBad:'This file is not a valid backup', noNotes:'No notes', blkDate:'Date', blkLen:'Length', blkAppts:'Appointments in this block', edit:'Edit' });
 Object.assign(I18N.ar, {
   statsWeekly:'أسبوعي', statsMonthly:'شهري', statsCustom:'مخصص', statsFrom:'من', statsTo:'إلى', statsApply:'تطبيق',
-  stDaily:'النشاط اليومي', stByType:'التوزيع حسب النوع', stWeekday:'حسب أيام الأسبوع', stHours:'حسب ساعات اليوم',
+  stDaily:'النشاط اليومي', stByType:'التوزيع حسب النوع', stBySub:'التوزيع حسب التصنيف الفرعي', noSubsData:'مفيش بلوكس بتصنيفات فرعية في الفترة دي', stWeekday:'حسب أيام الأسبوع', stHours:'حسب ساعات اليوم',
   stTotalTime:'إجمالي الوقت المخطط', stDoneTime:'وقت مكتمل', stBlockCount:'عدد البلوكس', stDoneCount:'مكتملة', stFocus:'وقت التركيز',
   stAppts:'المواعيد', stAttended:'حضرت', stMissed:'فاتت', stSkipped:'فاتتني', stPending:'مستنية', stCompletion:'نسبة الإنجاز',
   stAvgDay:'متوسط اليوم', stBusiest:'أكثر يوم انشغالًا', stStreak:'أيام متتابعة', stNoData:'مفيش بيانات في الفترة دي', stDayDetail:'تفاصيل اليوم',
@@ -69,7 +69,7 @@ Object.assign(I18N.ar, {
 });
 Object.assign(I18N.en, {
   statsWeekly:'Weekly', statsMonthly:'Monthly', statsCustom:'Custom', statsFrom:'From', statsTo:'To', statsApply:'Apply',
-  stDaily:'Daily activity', stByType:'Breakdown by type', stWeekday:'By weekday', stHours:'By hour of day',
+  stDaily:'Daily activity', stByType:'Breakdown by type', stBySub:'Breakdown by subcategory', noSubsData:'No blocks with subcategories in this period', stWeekday:'By weekday', stHours:'By hour of day',
   stTotalTime:'Planned time', stDoneTime:'Done time', stBlockCount:'Blocks', stDoneCount:'Completed', stFocus:'Focus time',
   stAppts:'Appointments', stAttended:'Attended', stMissed:'Missed', stSkipped:'Skipped', stPending:'Pending', stCompletion:'Completion rate',
   stAvgDay:'Daily average', stBusiest:'Busiest day', stStreak:'Active streak', stNoData:'No data in this period', stDayDetail:'Day details',
@@ -420,7 +420,9 @@ function drawStats(){
   const cnt = ss => es.filter(e => ss.includes(e.status)).length;
   $('stats').innerHTML = `<div class="sc big"><span>${t({ week:'stW', month:'stM', year:'stY' }[view])}</span><b>${hrs(total)} ${t('h')}</b><em>${bs.filter(b => b.status === 'Done').length} / ${bs.length} ${t('stDoneCount')}</em></div>` + extraCards(bs, es)
     + types.map(x => { const m = sum[x.id] || 0;
-      return `<div class="sc" style="--stat-fill:${x.color}"><span>${ic(x.icon || 'calendar-clock')} ${tname(x)}</span><b>${hrs(m)} ${t('h')}</b><div class="bar"><u style="width:${total ? m/total*100 : 0}%;background:${x.color}"></u></div></div>`; }).join('')
+      const subLines = subsOf(x.id).map(s => { const sm = bs.filter(b => b.subId === s.id).reduce((a, b) => a + b.endMin - b.startMin, 0);
+        return sm ? `<div class="subline"><span>${esc(s.name)}</span><b>${hrs(sm)} ${t('h')}</b></div>` : ''; }).join('');
+      return `<div class="sc" style="--stat-fill:${x.color}"><span>${ic(x.icon || 'calendar-clock')} ${tname(x)}</span><b>${hrs(m)} ${t('h')}</b><div class="bar"><u style="width:${total ? m/total*100 : 0}%;background:${x.color}"></u></div>${subLines}</div>`; }).join('')
     + `<div class="sc"><span>${t('appts')}</span><div class="cnts">${[[['Confirmed'],'Confirmed','ok'],[['Missed'],'Missed','missed'],[['Skipped'],'Skipped','skipped'],[['Pending','Warned'],'Pending','pend']]
       .map(([ss, c, k]) => `<em><i class="dot ${c}"></i>${cnt(ss)} ${t(k)}</em>`).join('')}</div></div>`;
 }
@@ -528,6 +530,9 @@ grid.addEventListener('drop', async e => {
   const s = clamp(snap((e.clientX - track.getBoundingClientRect().left) / HOUR_PX * 60), MIN0, MIN1 - len);
   if (overlaps(date, s, s + len)) return toast('clash');
   const nb = await call('addBlock', { typeId, date, startMin: s, endMin: s + len }); await load(); record(nb.id, null, snapshot(nb.id));
+  // Dropping a block opens its dialog right away, so a subcategory and/or note can be set immediately.
+  const fresh = blocks.find(x => x.id === nb.id);
+  if (fresh) { openBlk(fresh); editBlk(); }
 });
 
 // ---- Move / resize ----

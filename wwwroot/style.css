@@ -483,6 +483,14 @@ dialog .hint{display:block;margin:-6px 0 12px}
 .tdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:8px;vertical-align:-1px;flex:none}
 .tbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .tbar u{display:block;height:100%;border-radius:4px;min-width:2px}
+.substat{margin-bottom:12px}
+.substat-h{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:5px}
+.substat-h i{width:10px;height:10px;border-radius:3px;flex:none}
+.substat-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.substat-h b{font-size:13px;white-space:nowrap}
+.substat-h em{font-style:normal;font-size:11px;color:var(--dim);white-space:nowrap}
+.sc .subline{display:flex;justify-content:space-between;gap:10px;margin-top:4px;font-size:11px;color:var(--dim)}
+.sc .subline b{display:inline;font-size:11px;font-weight:650;color:var(--text);letter-spacing:0;margin:0}
 
 .day-detail{margin:0 0 16px;padding:18px 20px}
 .day-detail-h{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}

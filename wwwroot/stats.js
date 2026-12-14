@@ -49,6 +49,7 @@ function drawStatsPage(){
   statsRenderSummary(st);
   statsRenderDaily(st);
   statsRenderTypes(st);
+  statsRenderSubs(st);
   statsRenderWeekday(st);
   statsRenderHours(st);
   statsRenderTable(st);
@@ -76,6 +77,7 @@ function statsCompute(raw){
   // so make sure every type returned by getStats is resolvable by name/icon/colour.
   types.forEach(x => { tmap[x.id] = x; });
   if (raw.subs) subs = raw.subs;
+  const subTotals = {};
   (raw.blocks || []).forEach(b => {
     bmap[b.id] = b;
     const day = by[b.date];
@@ -84,6 +86,9 @@ function statsCompute(raw){
     const m = b.endMin - b.startMin;
     day.minutes += m; day.blocks++;
     day.types[b.typeId] = (day.types[b.typeId] || 0) + m;
+    if (b.subId) { const s = (raw.subs || []).find(x => x.id === b.subId);
+      if (s && s.typeId === b.typeId) { const e = subTotals[s.id] ??= { sub: s, minutes: 0, done: 0, blocks: 0 };
+        e.minutes += m; e.blocks++; if (b.status === 'Done') e.done += m; } }
     if (b.status === 'Done') { day.done += m; day.doneBlocks++; }
     day.blockList.push(b);
   });
@@ -118,7 +123,7 @@ function statsCompute(raw){
     if (!d || !(d.blocks || d.focus || d.eventList.length)) break;
     streak++; cursor = addDays(cursor, -1);
   }
-  return { raw, days, by, types, typeTotals, typeList, appts, total, done, blocks, doneBlocks, cancelled, focus, active,
+  return { raw, days, by, types, typeTotals, typeList, subList: Object.values(subTotals).sort((a, b) => b.minutes - a.minutes), appts, total, done, blocks, doneBlocks, cancelled, focus, active,
     busiest: busiest && busiest.minutes ? busiest : null, streak, avg: total / Math.max(1, days.length) };
 }
 
@@ -186,6 +191,17 @@ function statsRenderDaily(st){
     return `<button type="button" class="lgbtn ${statsHidden.has(id) ? 'off' : ''}" data-ftype="${id}"><i style="background:${tp.color}"></i>${tname(tp)} <b>${hrs(m)} ${t('h')}</b></button>`;
   }).join('');
   host.innerHTML = `<div class="chart-wrap" dir="ltr">${svg}</div><div class="chart-legend">${legend}<span class="lgfocus"><i class="dash"></i>${t('stFocus')}</span></div><p class="hint">${t('stShowDay')}</p>`;
+}
+
+function statsRenderSubs(st){
+  const host = $('stSubs'); if (!host) return;
+  if (!st.subList?.length) { host.innerHTML = `<p class="hint empty">${t('noSubsData')}</p>`; return; }
+  const max = Math.max(...st.subList.map(x => x.minutes), 1);
+  host.innerHTML = st.subList.map(x => {
+    const tp = tmap[x.sub.typeId] || { name: '?', color: '#888' };
+    const label = `${tname(tp)} · ${esc(x.sub.name)}`, tip = `${label}\n${hrs(x.minutes)} ${t('h')} (${pct(x.minutes, st.total)}%)\n${x.blocks} ${t('stBlocksUnit')} · ${hrs(x.done)} ${t('h')} ${t('stDoneTime')}`;
+    return `<div class="substat" data-tip="${esc(tip)}"><div class="substat-h"><i style="background:${tp.color}"></i><span>${label}</span><b>${hrs(x.minutes)} ${t('h')}</b><em>${pct(x.minutes, st.typeTotals[x.sub.typeId] || st.total)}%</em></div><div class="tbar"><u style="width:${Math.round(x.minutes / max * 100)}%;background:${tp.color}"></u></div></div>`;
+  }).join('');
 }
 
 function statsRenderTypes(st){
