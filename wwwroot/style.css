@@ -176,8 +176,9 @@ html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .block .del{inset-inline-end:12px}.block .add{inset-inline-end:34px}.block .done{inset-inline-end:56px}
 .block:hover .del,.block:hover .add,.block:hover .done{display:block}
 .block .del:hover,.block .add:hover,.block .done:hover{background:#0a1220e0;transform:none}
-/* Appointments sit below the block's text as a tiny strip/label, so they never cover the type name or time */
-.evl{position:absolute;bottom:20px;height:14px;line-height:13px;padding:0 6px;font-size:9px;font-weight:600;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:3;color:#10141A;border:1px solid #ffffff38;box-shadow:0 2px 6px #0003}
+/* Appointment labels sit below the block (outside it, in the gap under its bottom edge),
+   so they never cover the block's text; the thin time strip stays at the block's bottom. */
+.evl{position:absolute;bottom:-10px;height:14px;line-height:13px;padding:0 6px;font-size:9px;font-weight:600;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:3;color:#10141A;border:1px solid #ffffff38;box-shadow:0 2px 6px #0003}
 .ev{position:absolute;bottom:4px;height:6px;border-radius:3px;cursor:pointer;z-index:2;box-shadow:0 0 0 1px var(--panel)}
 .ev.Pending,.evl.Pending{background:#d8dfeb}.ev.Warned,.evl.Warned{background:#ffca57}.ev.Missed{background:#f16b75}.evl.Missed{background:#e5484d;color:#fff}
 .ev.Confirmed{background:#3fd49a}.evl.Confirmed{background:#2fa56f;color:#fff}.ev.Skipped{background:#8794a9}.evl.Skipped{background:#7a8699;color:#fff}
@@ -277,6 +278,16 @@ dialog .hint{display:block;margin:-6px 0 12px}
 #setBody nav button.on{background:var(--accent-grad)}
 .spane{flex:1;min-width:0;overflow:auto;direction:var(--dir);padding-inline-end:4px}.spane h4{margin:0 0 16px;font-size:17px}
 .srow{margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.island-card{border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:12px;background:linear-gradient(145deg,var(--panel2),var(--panel))}
+.island-card-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.island-card-h input{flex:1;min-width:0;margin:0}
+.island-card-h button{flex:none}
+.island-card-h button:disabled{opacity:.35}
+.island-row{display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+.island-row label{flex:0 0 118px;font-size:13px;color:var(--dim)}
+.island-row .seg{margin-top:0;flex:1}
+.island-group{font-size:11px;font-weight:700;letter-spacing:.4px;color:var(--dim);text-transform:uppercase;margin:12px 0 8px}
+#islandAdd{margin-bottom:14px}
 .srow>label{margin:0;font-size:13px;color:var(--dim)}
 .srow .sub{margin:4px 0 0;font-size:11px;color:var(--dim);opacity:.85}
 .sdata{display:flex;flex-direction:column;gap:10px}.sdata p{margin:0;font-size:12px;color:var(--dim);line-height:1.6}

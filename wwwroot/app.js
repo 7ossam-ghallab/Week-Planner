@@ -11,7 +11,8 @@ const call = (action, data = {}) => new Promise(res => { const id = nextId++; pe
 
 // ---- Settings & i18n ----
 const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, quitOnClose:false, popupOn:true, accent:'auto', rowH:84, alertsOn:true, leadMin:15, repeat:0, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
-  islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandNow:true, islandNext:true, islandTimer:true, islandActions:true };
+  islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandNow:true, islandNext:true, islandTimer:true, islandActions:true,
+  islands:[{ id:'default', name:'', pos:'center', shape:'round', width:440, handle:true, handleSize:64, delay:2, now:true, next:true, notes:true, timer:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true }] };
 let S = { ...DEF };
 const I18N = {
   ar: { today:'النهاردة', prev:'السابق', next:'التالي', h:'س', min:'دقيقة', vw:'أسبوع', vm:'شهر', vy:'سنة', vt:'التايمر', vr:'التذكيرات', vn:'ملاحظات', vs:'الإحصائيات', popupOn:'القايمة العلوية',
@@ -31,6 +32,8 @@ const I18N = {
     newType:'New type', tpNew:'New block type', tpEdit:'Edit type', tpName:'Name', tpColor:'Color', typeUsed:'This type is used by blocks. Delete them first', editType:'Edit',
     stW:'This week', stM:'This month', stY:'This year', appts:'Appointments', ok:'attended', missed:'missed', skipped:'skipped', pend:'pending', total:'Total' }
 };
+Object.assign(I18N.ar, { islandWord:'جزيرة', islandNamePh:'اسم الجزيرة (اختياري)', islandSections:'الأقسام', islandButtons:'الأزرار', btnTimerL:'زر التايمر', btnReminderL:'زر التذكير', btnFastL:'زر السريع', btnNoteL:'زر الملاحظة', islandNew:'جزيرة جديدة' });
+Object.assign(I18N.en, { islandWord:'Island', islandNamePh:'Island name (optional)', islandSections:'Sections', islandButtons:'Buttons', btnTimerL:'Timer button', btnReminderL:'Reminder button', btnFastL:'Fast button', btnNoteL:'Note button', islandNew:'New island' });
 const EN_TYPES = { 'دراسة':'Study', 'شغل':'Work', 'رياضة':'Exercise', 'راحة':'Rest' };
 Object.assign(I18N.ar, { alertsOn:'التنبيهات', leadMin:'التنبيه قبل المعاد بـ', repeat:'تكرار تنبيه الفوات', sound:'الصوت', balloon:'إشعار ويندوز كمان', testAlert:'جرّب التنبيه', testY:'الأصفر', testR:'الأحمر',
   blkEdit:'تفاصيل البلوك', blkType:'النوع', blkSub:'تصنيف فرعي', subNone:'بدون تصنيف فرعي', tpSubs:'تصنيفات فرعية', addSub:'ضيف', subNamePh:'اسم التصنيف الفرعي…', subSaveFirst:'احفظ النوع الأول وبعدين ضيف التصنيفات الفرعية.', subUsed:'التصنيف الفرعي ده مستخدم في بلوكس، انقلها الأول', blkStatus:'الحالة', blkStart:'من', blkEnd:'إلى', blkNotes:'ملاحظات', stPlanned:'مخطط', stDoing:'شغّال', stDone:'خلص', stCancelled:'اتلغى',
@@ -88,6 +91,27 @@ const tname = tp => esc((S.lang === 'en' && EN_TYPES[tp.name]) || tp.name);
 const subsOf = typeId => subs.filter(s => s.typeId === typeId);
 const subNameOf = b => { const s = b?.subId ? subs.find(x => x.id === b.subId) : null; return s && s.typeId === b.typeId ? esc(s.name) : ''; };
 const blkLabel = b => { const sn = subNameOf(b); return tname(tmap[b.typeId] || { name: '?' }) + (sn ? ' · ' + sn : ''); };
+// Dynamic Islands: a list of independent profiles. Older saved settings (flat island*
+// keys, no list) migrate to a single profile built from those keys.
+function islandProfileFromLegacy(s){
+  const act = s.islandActions !== false;
+  return { id:'default', name:'', pos:s.islandPos || 'center', shape:s.islandShape || 'round', width:s.islandWidth || 440,
+    handle:s.islandHandle !== false, handleSize:s.islandHandleSize || 64, delay:s.islandDelay || 2,
+    now:s.islandNow !== false, next:s.islandNext !== false, notes:s.islandNotes !== false, timer:s.islandTimer !== false,
+    btnTimer:act, btnReminder:act, btnFast:act, btnNote:act };
+}
+function normalizeIslands(){
+  if (!Array.isArray(S.islands) || !S.islands.length) S.islands = [islandProfileFromLegacy(S)];
+  S.islands.forEach((p, i) => {
+    p.id ||= 'i' + i; p.name ||= ''; p.pos ||= 'center'; p.shape ||= 'round'; p.width ||= 440; p.handleSize ||= 64; p.delay ||= 2;
+    for (const k of ['handle', 'now', 'next', 'notes', 'timer', 'btnTimer', 'btnReminder', 'btnFast', 'btnNote']) if (p[k] === undefined) p[k] = true;
+  });
+}
+function newIslandProfile(){
+  const pos = ['left', 'right', 'center'][S.islands.length % 3];
+  return { id:'i' + Date.now().toString(36), name:'', pos, shape:'round', width:440, handle:true, handleSize:64, delay:2,
+    now:true, next:true, notes:true, timer:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true };
+}
 const isTime = () => view === 'timers' || view === 'reminders';
 const isPage = () => isTime() || view === 'stats' || view === 'notes';
 function ask(msg, yes = 'del'){ const d = $('cfDlg'); $('cfMsg').textContent = msg; $('cfYes').textContent = t(yes); $('cfYes').className = yes === 'del' ? 'danger' : 'pri'; d.returnValue = ''; d.showModal(); return new Promise(res => d.addEventListener('close', () => res(d.returnValue === 'y'), { once: true })); }
@@ -610,12 +634,33 @@ $('evSave').onclick = async () => {
 // ---- Settings dialog ----
 const CATS = [['general', 'settings', 'عام', 'General', ['lang','timeFmt','weekStart','startup','quitOnClose']], ['look', 'palette', 'المظهر', 'Appearance', ['theme','accent','rowH','radius','sbSize','showStats']],
   ['blocks', 'calendar-clock', 'البلوكس', 'Blocks', ['blockLen']], ['alerts', 'bell', 'التنبيهات', 'Alerts', ['alertsOn','leadMin','repeat','sound','balloon']],
-  ['island', 'sparkles', 'الجزيرة العلوية', 'Top island', ['popupOn','islandPos','islandShape','islandWidth','islandHandle','islandHandleSize','islandNotes','islandDelay','islandNow','islandNext','islandTimer','islandActions']],
+  ['island', 'sparkles', 'الجزيرة العلوية', 'Top island', ['popupOn']],
   ['data', 'database', 'البيانات', 'Data', []]];
 let cat = 'general';
 const catScroll = {};
 let drawnCat = null;
 const setLabel = (k, v, l) => k === 'blockLen' ? `${v / 60} ${t('h')}` : ((k === 'leadMin' || k === 'repeat') && v ? `${v} ${t('min')}` : k === 'islandDelay' ? `${v} ${t('sec')}` : (T()[l] ?? l));
+function islandsHtml(){
+  const onoff = [[true, t('on')], [false, t('off')]];
+  const seg = (p, k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-island="${p.id}" data-k="${k}" data-v="${v}" class="${String(p[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const row = (p, k, label, opts) => `<div class="island-row"><label>${label}</label>${seg(p, k, opts)}</div>`;
+  const cards = S.islands.map((p, i) => `<div class="island-card">
+    <div class="island-card-h"><input data-island-name="${p.id}" value="${esc(p.name || '')}" placeholder="${t('islandWord')} ${i + 1}" dir="auto">
+    <button type="button" data-island-preview="${p.id}" class="pri">${ic('sparkles')}${t('previewIsland')}</button>
+    <button type="button" data-island-del="${p.id}" class="tp-sub-del" title="${t('del')}" ${S.islands.length <= 1 ? 'disabled' : ''}>${ic('trash-2')}</button></div>
+    ${row(p, 'pos', t('islandPos'), [['left', t('pLeft')], ['center', t('pCenter')], ['right', t('pRight')]])}
+    ${row(p, 'shape', t('islandShape'), [['round', t('shRound')], ['pill', t('shPill')], ['notch', t('shNotch')]])}
+    ${row(p, 'width', t('islandWidth'), [[380, t('wS')], [440, t('wM')], [520, t('wL')]])}
+    ${row(p, 'handle', t('islandHandle'), onoff)}
+    ${row(p, 'handleSize', t('islandHandleSize'), [[40, t('sizeS')], [64, t('sizeM')], [96, t('sizeL')]])}
+    ${row(p, 'delay', t('islandDelay'), [[1, '1 ' + t('sec')], [2, '2 ' + t('sec')], [4, '4 ' + t('sec')], [8, '8 ' + t('sec')]])}
+    <div class="island-group">${t('islandSections')}</div>
+    ${row(p, 'now', t('islandNow'), onoff)}${row(p, 'next', t('islandNext'), onoff)}${row(p, 'notes', t('islandNotes'), onoff)}${row(p, 'timer', t('islandTimer'), onoff)}
+    <div class="island-group">${t('islandButtons')}</div>
+    ${row(p, 'btnTimer', t('btnTimerL'), onoff)}${row(p, 'btnReminder', t('btnReminderL'), onoff)}${row(p, 'btnFast', t('btnFastL'), onoff)}${row(p, 'btnNote', t('btnNoteL'), onoff)}
+  </div>`).join('');
+  return cards + `<button type="button" id="islandAdd" class="pri">${ic('plus')}${t('islandNew')}</button>`;
+}
 function drawSettings(){
   const oldPane = $('setBody').querySelector('.spane');
   if (oldPane && drawnCat) catScroll[drawnCat] = oldPane.scrollTop;
@@ -626,7 +671,7 @@ function drawSettings(){
     return `<button data-k="${k}" data-v="${v}" class="${on}">${setLabel(k, v, l)}</button>`; }).join('')}</div></div>`).join('');
   const tests = cat !== 'alerts' ? '' : `<div class="srow"><label>${t('testAlert')}</label><div class="seg">${[['Warned', t('testY'), '#F2C94C'], ['Missed', t('testR'), '#E5484D'], ['Done', ar ? 'الأخضر' : 'Green', '#30A46C'], ['Fast', ar ? 'لون التمييز' : 'Primary', 'var(--accent)']].map(([k, n, c]) => `<button data-test="${k}"><i class="dot" style="background:${c}"></i>${n}</button>`).join('')}</div></div>
     <div class="srow"><label>${t('alarmTest')}</label><div class="seg"><button data-test="TimerAlarm"><i class="dot" style="background:var(--accent)"></i>${t('timerAlarm')}</button><button data-test="ReminderAlarm"><i class="dot" style="background:#E8AD43"></i>${t('reminderAlarm')}</button></div><p class="sub">${t('alarmHint')}</p></div>`;
-  const island = cat !== 'island' ? '' : `<p class="hint">${t('islandHint')}</p><div class="srow"><button data-test="Island" class="pri">${ic('sparkles')}${t('previewIsland')}</button></div>`;
+  const island = cat !== 'island' ? '' : `<p class="hint">${t('islandHint')}</p>${islandsHtml()}`;
   const data = cat !== 'data' ? '' : `<div class="sdata"><h3>${t('dataTitle')}</h3><p>${t('dataText')}</p>
     <button data-data="export" class="pri">${ic('download')}${t('exportBtn')}</button><button data-data="import">${ic('upload')}${t('importBtn')}</button><button data-data="folder">${ic('folder')}${t('openFolder')}</button></div>`;
   $('setBody').innerHTML = `<nav>${CATS.map(c => `<button data-cat="${c[0]}" class="${c[0] === cat ? 'on' : ''}">${ic(c[1])}<span>${ar ? c[2] : c[3]}</span></button>`).join('')}</nav><div class="spane"><h4>${ar ? cur[2] : cur[3]}</h4>${island}${rows}${tests}${data}</div>`;
@@ -641,11 +686,23 @@ $('setBody').addEventListener('click', async e => {
   if (b.dataset.cat) { const p = $('setBody').querySelector('.spane'); if (p) catScroll[cat] = p.scrollTop; cat = b.dataset.cat; return drawSettings(); }
   if (b.dataset.test) return call('testAlert', { kind: b.dataset.test });
   if (b.dataset.data) return dataAction(b.dataset.data);
+  if (b.id === 'islandAdd') { S.islands.push(newIslandProfile()); await call('saveSettings', S); return drawSettings(); }
+  if (b.dataset.islandDel) { if (S.islands.length <= 1 || !await askDel()) return; S.islands = S.islands.filter(x => x.id !== b.dataset.islandDel); await call('saveSettings', S); return drawSettings(); }
+  if (b.dataset.islandPreview) return call('previewIsland', { id: b.dataset.islandPreview });
+  if (b.dataset.island) { const p = S.islands.find(x => x.id === b.dataset.island); if (!p) return;
+    const raw = b.dataset.v; p[b.dataset.k] = raw === 'true' ? true : raw === 'false' ? false : /^-?\d+(\.\d+)?$/.test(raw) ? +raw : raw;
+    await call('saveSettings', S); return drawSettings(); }
   const k = b.dataset.k, raw = b.dataset.v;
   S[k] = typeof DEF[k] === 'number' ? +raw : typeof DEF[k] === 'boolean' ? raw === 'true' : raw;
   await call('saveSettings', S); drawSettings();
   if (k === 'weekStart') current = new Date();
   load();
+});
+$('setBody').addEventListener('change', async e => {
+  const inp = e.target.closest('input[data-island-name]'); if (!inp) return;
+  const p = S.islands.find(x => x.id === inp.dataset.islandName); if (!p) return;
+  p.name = inp.value.trim();
+  await call('saveSettings', S);
 });
 async function dataAction(a){
   if (a === 'folder') return call('openDataFolder');
@@ -654,7 +711,7 @@ async function dataAction(a){
   const r = await call('importData');
   if (!r || r.cancelled) return;
   if (!r.ok) return toast('importBad');
-  S = { ...DEF, ...(await call('getSettings')) }; HOUR_PX = S.zoom || 64; current = new Date(); undoS.length = redoS.length = 0;
+  S = { ...DEF, ...(await call('getSettings')) }; HOUR_PX = S.zoom || 64; current = new Date(); undoS.length = redoS.length = 0; normalizeIslands();
   drawSettings(); await load(); loadTime(); toast('imported');
 }
 
@@ -726,7 +783,7 @@ $('blkSave').onclick = async () => {
 };
 
 async function init(){
-  S = { ...DEF, ...(await call('getSettings')) }; HOUR_PX = S.zoom || 64; current = new Date();
+  S = { ...DEF, ...(await call('getSettings')) }; HOUR_PX = S.zoom || 64; current = new Date(); normalizeIslands();
   await load();
   const n = new Date(); sc().scrollLeft = Math.max(0, px(n.getHours() * 60 + n.getMinutes()) - 220);
 }
