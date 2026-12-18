@@ -34,15 +34,80 @@ function linkifyEl(root){
     frag.append(s.slice(last)); n.replaceWith(frag);
   }
 }
-const looksHtml = s => /<\/?(p|div|br|h2|h3|ul|ol|li|b|i|u|s|a|strong|em|blockquote)[\s>\/]/i.test(s);
+const looksHtml = s => /<\/?(p|div|br|h2|h3|ul|ol|li|b|i|u|s|a|strong|em|blockquote|del|strike)[\s>\/]/i.test(s);
+
+// Shared Markdown -> HTML parser. Mirrors NoteMarkdown in Overlays.cs so raw
+// Markdown notes render identically in the web UI and the native note window.
+// Supported: # / ## / ### headings, **bold**, __bold__, *italic*, _italic_,
+// ~~strike~~, - / * / 1. lists, > quotes and [text](url) links.
+function mdUrl(raw){
+  const u = (raw || '').trim();
+  if (!u) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return SAFE_URL.test(u) ? u : '';
+  if (u.includes('@') && !u.includes('/')) return 'mailto:' + u;
+  if (/^[\w.-]+\.[a-z]{2,}/i.test(u)) return 'https://' + u;
+  return '';
+}
+function mdInline(s){
+  const tokens = [];
+  s = String(s ?? '').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) => {
+    const u = mdUrl(url); if (!u) return m;
+    tokens.push(`<a href="${esc(u)}">${mdInline(label)}</a>`);
+    return `\u0001${tokens.length - 1}\u0002`;
+  });
+  let out = esc(s);
+  out = out.replace(/\*\*\*([^\n*]+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+           .replace(/(^|[^\w])___([^\n_]+?)___(?!\w)/g, '$1<strong><em>$2</em></strong>')
+           .replace(/\*\*([^\n*]+?)\*\*/g, '<strong>$1</strong>')
+           .replace(/(^|[^\w])__([^\n_]+?)__(?!\w)/g, '$1<strong>$2</strong>')
+           .replace(/~~([^\n~]+?)~~/g, '<s>$1</s>')
+           .replace(/\*([^\n*]+?)\*/g, (m, t) => (!t.trim() || /^\s|\s$/.test(t) ? m : `<em>${t}</em>`))
+           .replace(/(^|[^\w])_([^\n_]+?)_(?!\w)/g, (m, pre, t) => (!t.trim() || /^\s|\s$/.test(t) ? m : `${pre}<em>${t}</em>`));
+  out = out.replace(/\u0001(\d+)\u0002/g, (_, i) => tokens[+i] || '');
+  return out;
+}
+function markdownToHtml(src){
+  const lines = String(src ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const out = []; let para = [];
+  const flush = () => { if (para.length) { out.push('<p>' + para.map(mdInline).join('<br>') + '</p>'); para = []; } };
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { flush(); i++; continue; }
+    let m = line.match(/^\s{0,3}(#{1,3})\s+(.+?)\s*#*\s*$/);
+    if (m) { flush(); const tag = m[1].length === 1 ? 'h2' : 'h3'; out.push(`<${tag}>${mdInline(m[2])}</${tag}>`); i++; continue; }
+    if (/^\s{0,3}>\s?/.test(line)) {
+      flush(); const q = [];
+      while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) { q.push(lines[i].replace(/^\s{0,3}>\s?/, '')); i++; }
+      out.push('<blockquote>' + q.map(mdInline).join('<br>') + '</blockquote>'); continue;
+    }
+    if (/^\s*[-*+]\s+/.test(line)) {
+      flush(); const items = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*+]\s+/, '')); i++; }
+      out.push('<ul>' + items.map(x => `<li>${mdInline(x)}</li>`).join('') + '</ul>'); continue;
+    }
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      flush(); const items = [];
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
+      out.push('<ol>' + items.map(x => `<li>${mdInline(x)}</li>`).join('') + '</ol>'); continue;
+    }
+    para.push(line); i++;
+  }
+  flush();
+  return out.join('');
+}
 function noteToHtml(s){
   if (!s) return '';
-  const html = looksHtml(s) ? cleanNote(s) : esc(s).replace(/\r?\n/g, '<br>');
+  const html = looksHtml(s) ? cleanNote(s) : markdownToHtml(s);
   const box = document.createElement('div'); box.innerHTML = html; linkifyEl(box); return box.innerHTML;
 }
 function noteIsEmpty(html){ const b = document.createElement('div'); b.innerHTML = html; return !b.textContent.trim() && !b.querySelector('li'); }
-// what gets saved to the database
-function noteForSave(html){ const c = cleanNote(html); return noteIsEmpty(c) ? '' : c; }
+// what gets saved to the database (raw Markdown is converted to sanitized HTML)
+function noteForSave(html){
+  if (!html) return '';
+  const c = cleanNote(looksHtml(html) ? html : markdownToHtml(html));
+  return noteIsEmpty(c) ? '' : c;
+}
 
 // Links never navigate the app window: open them in the default browser through C#.
 document.addEventListener('click', e => {

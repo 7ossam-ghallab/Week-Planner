@@ -52,17 +52,17 @@ function drawNotesPage(){
     return;
   }
   list.innerHTML = notes.map(n => {
-    const body = noteText(n.body);
-    const snippet = body ? (body.length > 230 ? body.slice(0, 230) + '…' : body) : t('noNotes');
+    const html = noteToHtml(n.body || '');
+    const empty = !html || noteIsEmpty(html);
     const color = noteColorHex(n.color);
     const colorStyle = color ? ` style="--note-color:${color}"` : '';
     return `<article class="note-card ${n.pinned ? 'pinned' : ''} ${n.island ? 'in-island' : ''}" data-id="${n.id}"${colorStyle}>
       <div class="note-card-h"><h4>${esc(n.title || t('untitledNote'))}</h4>
         <button type="button" data-act="island" class="${n.island ? 'on' : ''}" title="${t('noteIsland')}">${ic('sparkles')}</button>
         <button type="button" data-act="pin" class="${n.pinned ? 'on' : ''}" title="${n.pinned ? t('noteUnpin') : t('notePin')}">${ic(n.pinned ? 'sticky-note' : 'pin')}</button></div>
-      <p>${esc(snippet)}</p>
+      <div class="notes note-card-preview${empty ? ' is-empty' : ''}" dir="auto">${empty ? esc(t('noNotes')) : html}</div>
       <footer><span class="note-date">${n.pinned ? ic('sticky-note') + ' ' + t('pinned') + ' · ' : ''}${noteDate(n)}</span>
-        <div class="note-actions"><button type="button" data-act="edit" title="${t('edit')}">${ic('pencil')}</button>
+        <div class="note-actions"><button type="button" class="note-show-all" data-act="show">${t('noteShowAll')}</button><button type="button" data-act="edit" title="${t('edit')}">${ic('pencil')}</button>
         <button type="button" data-act="del" class="danger-ghost" title="${t('del')}">${ic('trash-2')}</button></div></footer>
     </article>`;
   }).join('');
@@ -111,6 +111,7 @@ $('notesList').addEventListener('click', async e => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'pin') { await call('updateNote', { id: n.id, title: n.title, body: n.body, pinned: !n.pinned }); await loadNotes(); return; }
   if (act === 'island') { const ok = await call('setNoteIsland', { id: n.id, island: !n.island }); if (ok === false) return toast('islandFull'); await loadNotes(); return; }
+  if (act === 'show') { call('openNoteWindow', { id: n.id }); return; }
   if (act === 'del') {
     if (!await ask(t('noteDeleteAsk'))) return;
     await call('deleteNote', { id: n.id }); await loadNotes(); return;
@@ -123,7 +124,7 @@ $('noteSave').onclick = async () => {
   const titleRaw = $('noteTitle').value.trim(), bodyRaw = $('noteBody').value.trim();
   if (!titleRaw && !bodyRaw) return toast('noteEmpty');
   const title = titleRaw || bodyRaw.split(/\r?\n/)[0].slice(0, 80);
-  // Stored as plain text: noteToHtml() escapes it and keeps line breaks when rendering.
+  // Stored as raw Markdown/plain text: noteToHtml() converts it when rendering.
   await call('addNote', { title, body: bodyRaw, color: noteComposerColor });
   $('noteTitle').value = ''; $('noteBody').value = '';
   noteComposerColor = DEFAULT_NOTE_COLOR; drawNoteSwatches($('noteColors'), noteComposerColor);

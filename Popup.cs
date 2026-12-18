@@ -45,6 +45,71 @@ static class Ui
     const string Ns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
     public static Style ButtonStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='Button'><Setter Property='Cursor' Value='Hand'/><Setter Property='BorderBrush' Value='Transparent'/><Setter Property='BorderThickness' Value='0'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Border x:Name='b' Background='{{TemplateBinding Background}}' BorderBrush='{{TemplateBinding BorderBrush}}' BorderThickness='{{TemplateBinding BorderThickness}}' CornerRadius='{Rad(Inner)}' Padding='{{TemplateBinding Padding}}'><ContentPresenter HorizontalAlignment='Center'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.78'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.3'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>");
     public static Style BoxStyle => (Style)XamlReader.Parse($"<Style {Ns} TargetType='TextBox'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'><Border Background='{{TemplateBinding Background}}' CornerRadius='{Rad(Inner)}' Padding='10,8'><ScrollViewer x:Name='PART_ContentHost'/></Border></ControlTemplate></Setter.Value></Setter></Style>");
+    static string ArgbHex(Color c, byte a) => $"#{a:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+    // Slim rounded scrollbar used by the dedicated note window (reader + quick editor).
+    public static Style ScrollBarStyle
+    {
+        get
+        {
+            string thumb = ArgbHex(Dim.Color, 0x80), hover = ArgbHex(AccentC, 0xCC), press = ArgbHex(AccentC, 0xFF);
+            var xaml = $$"""
+<Style {{Ns}} TargetType='ScrollBar'>
+  <Setter Property='Background' Value='Transparent'/>
+  <Setter Property='Width' Value='10'/>
+  <Setter Property='MinWidth' Value='10'/>
+  <Setter Property='Template'>
+    <Setter.Value>
+      <ControlTemplate TargetType='ScrollBar'>
+        <Grid Background='Transparent'>
+          <Track x:Name='PART_Track' Orientation='{TemplateBinding Orientation}' IsDirectionReversed='True'>
+            <Track.DecreaseRepeatButton>
+              <RepeatButton x:Name='dec' Command='{x:Static ScrollBar.PageUpCommand}' Opacity='0' Focusable='False' IsTabStop='False'/>
+            </Track.DecreaseRepeatButton>
+            <Track.IncreaseRepeatButton>
+              <RepeatButton x:Name='inc' Command='{x:Static ScrollBar.PageDownCommand}' Opacity='0' Focusable='False' IsTabStop='False'/>
+            </Track.IncreaseRepeatButton>
+            <Track.Thumb>
+              <Thumb>
+                <Thumb.Template>
+                  <ControlTemplate TargetType='Thumb'>
+                    <Border x:Name='tb' Background='{{thumb}}' CornerRadius='5' Margin='2'/>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='tb' Property='Background' Value='{{hover}}'/></Trigger>
+                      <Trigger Property='IsDragging' Value='True'><Setter TargetName='tb' Property='Background' Value='{{press}}'/></Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track.Thumb>
+          </Track>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property='Orientation' Value='Horizontal'>
+            <Setter TargetName='PART_Track' Property='IsDirectionReversed' Value='False'/>
+            <Setter TargetName='dec' Property='Command' Value='{x:Static ScrollBar.PageLeftCommand}'/>
+            <Setter TargetName='inc' Property='Command' Value='{x:Static ScrollBar.PageRightCommand}'/>
+          </Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value>
+  </Setter>
+  <Style.Triggers>
+    <Trigger Property='Orientation' Value='Horizontal'>
+      <Setter Property='Width' Value='Auto'/>
+      <Setter Property='MinWidth' Value='0'/>
+      <Setter Property='Height' Value='10'/>
+      <Setter Property='MinHeight' Value='10'/>
+    </Trigger>
+    <Trigger Property='Orientation' Value='Vertical'>
+      <Setter Property='Height' Value='Auto'/>
+      <Setter Property='MinHeight' Value='0'/>
+    </Trigger>
+  </Style.Triggers>
+</Style>
+""";
+            return (Style)XamlReader.Parse(xaml);
+        }
+    }
     public static TextBlock Text(string s, double size, Brush fg, bool bold = false) => new() { Text = s, FontSize = size, Foreground = fg, TextWrapping = TextWrapping.Wrap, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
     public static TextBlock Icon(string g, double size, Brush fg) => new() { Text = g, FontSize = size, Foreground = fg, FontFamily = new FontFamily("Segoe MDL2 Assets"), VerticalAlignment = VerticalAlignment.Center };
     // A sheet-of-paper icon drawn as vector paths (folded corner + text lines), for notes.
@@ -478,15 +543,14 @@ public class TopPopup : Window
         return dt.ToString("d MMM", ci) + " · " + dt.ToString(tf, ci);
     }
 
-    // Plain-text snippet of a note body (which may hold sanitized HTML from the rich editor).
-    static string Snippet(string? body)
+    // Plain-text snippet of a note body (raw Markdown, plain text or sanitized HTML).
+    static string Snippet(string plain)
     {
-        var sb = new System.Text.StringBuilder(); bool tag = false;
-        foreach (var ch in body ?? "") { if (ch == '<') tag = true; else if (ch == '>') tag = false; else if (!tag) sb.Append(ch); }
-        var t = sb.ToString().Replace("&nbsp;", " ").Replace("&amp;", "&").Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'");
-        t = string.Join(" ", t.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
+        var t = string.Join(" ", plain.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries));
         return t.Length > 90 ? t[..90].TrimEnd() + "…" : t;
     }
+    // Longer notes (more than ~90 characters or 5 lines) get the open-in-new-window icon.
+    static bool IsLongNote(string plain) => plain.Length > 90 || plain.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Length > 5;
 
     void OpenNoteWindow(Note n)
     {
@@ -584,17 +648,26 @@ public class TopPopup : Window
                     var noteColor = Ui.Hex(noteHex == "" ? Ui.AccentHex : noteHex);
                     var tint = Color.FromArgb(42, noteColor.Color.R, noteColor.Color.G, noteColor.Color.B);
                     var p = new StackPanel();
-                    p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
-                    var snip = Snippet(n.Body);
-                    if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
-                    var showAll = new Button
+                    var plain = NoteMarkdown.Plain(n.Body);
+                    var titleRow = new Grid();
+                    titleRow.ColumnDefinitions.Add(new ColumnDefinition());
+                    titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    titleRow.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
+                    if (IsLongNote(plain))
                     {
-                        Content = Ui.Text(Ar ? "عرض الكل" : "Show All", 11.5, Ui.On(noteColor.Color), true),
-                        Style = Ui.ButtonStyle, Background = noteColor, Padding = new Thickness(10, 4, 10, 4),
-                        Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand
-                    };
-                    showAll.Click += (_, e) => { e.Handled = true; OpenNoteWindow(n); };
-                    p.Children.Add(showAll);
+                        var openIcon = new Button
+                        {
+                            Content = Ui.Icon("\uE8A7", 12, Ui.Dim), Style = Ui.ButtonStyle, Background = Brushes.Transparent,
+                            Padding = new Thickness(5, 2, 5, 2), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
+                            ToolTip = Ar ? "افتح في نافذة جديدة" : "Open in a new window"
+                        };
+                        openIcon.Click += (_, e) => { e.Handled = true; OpenNoteWindow(n); };
+                        Grid.SetColumn(openIcon, 1);
+                        titleRow.Children.Add(openIcon);
+                    }
+                    p.Children.Add(titleRow);
+                    var snip = Snippet(plain);
+                    if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
                     var item = new Border
                     {
                         Child = p, Background = new SolidColorBrush(tint), BorderBrush = noteColor,

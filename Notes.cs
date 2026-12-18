@@ -80,6 +80,12 @@ public static class NotesService
         return db.Notes.AsNoTracking().Where(n => n.Island).OrderByDescending(n => n.UpdatedAt).Take(IslandMax).ToList();
     }
 
+    public static Note? Get(int id)
+    {
+        using var db = new AppDb();
+        return db.Notes.AsNoTracking().FirstOrDefault(n => n.Id == id);
+    }
+
     public static List<Note> Snapshot(string? query = null)
     {
         using var db = new AppDb();

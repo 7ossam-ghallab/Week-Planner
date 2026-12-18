@@ -246,6 +246,7 @@ public partial class MainWindow : Window
             "getNotes" => NotesService.Snapshot(data.TryGetProperty("query", out var nq) ? nq.GetString() : null),
             "addNote" => NotesService.Add(data.TryGetProperty("title", out var nt) ? nt.GetString() ?? "" : "", data.TryGetProperty("body", out var nb) ? nb.GetString() ?? "" : "", data.TryGetProperty("color", out var nc) ? nc.GetString() : null),
             "setNoteIsland" => NotesService.SetIsland(data.GetProperty("id").GetInt32(), data.GetProperty("island").GetBoolean()),
+            "openNoteWindow" => OpenNoteWindowFromWeb(data.GetProperty("id").GetInt32()),
             "updateNote" => NotesService.Update(data.GetProperty("id").GetInt32(),
                 data.TryGetProperty("title", out var ut) ? ut.GetString() ?? "" : "",
                 data.TryGetProperty("body", out var ub) ? ub.GetString() ?? "" : "",
@@ -276,6 +277,13 @@ public partial class MainWindow : Window
     }
 
     static object Done(Action a) { a(); return true; }
+    static object OpenNoteWindowFromWeb(int id)
+    {
+        var n = NotesService.Get(id);
+        if (n == null) return false;
+        NoteViewerWindow.Open(n);
+        return true;
+    }
     object Save(JsonElement d) { AppSettings.Save(d); RefreshTray(); return true; }
 
     // only http(s) and mailto links are ever handed to the shell
