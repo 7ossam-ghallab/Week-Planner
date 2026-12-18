@@ -207,6 +207,7 @@ public partial class MainWindow : Window
             "saveSubcategory" => SaveSubcategory(data),
             "deleteSubcategory" => DeleteSubcategory(data.GetProperty("id").GetInt32()),
             "addBlock" => AddBlock(data),
+            "copyBlock" => CopyBlock(data),
             "updateBlock" => UpdateBlock(data),
             "deleteBlock" => DeleteBlock(data.GetProperty("id").GetInt32()),
             "getSettings" => AppSettings.Load(),
@@ -305,6 +306,22 @@ public partial class MainWindow : Window
         int typeId = d.GetProperty("typeId").GetInt32();
         var b = new Block { TypeId = typeId, SubId = ValidSub(db, d.TryGetProperty("subId", out var sb) ? sb.GetInt32() : 0, typeId), Date = d.GetProperty("date").GetString()!,
             StartMin = d.GetProperty("startMin").GetInt32(), EndMin = d.GetProperty("endMin").GetInt32() };
+        db.Blocks.Add(b); db.SaveChanges();
+        return b;
+    }
+
+    // Shift-drag copy: duplicate a block's type, subcategory and notes at another time/day as a fresh planned block.
+    static object CopyBlock(JsonElement d)
+    {
+        using var db = new AppDb();
+        var src = db.Blocks.Find(d.GetProperty("sourceId").GetInt32());
+        if (src == null) return false;
+        var b = new Block
+        {
+            TypeId = src.TypeId, SubId = ValidSub(db, src.SubId, src.TypeId),
+            Date = d.GetProperty("date").GetString()!, StartMin = d.GetProperty("startMin").GetInt32(), EndMin = d.GetProperty("endMin").GetInt32(),
+            Notes = src.Notes, Status = "Planned"
+        };
         db.Blocks.Add(b); db.SaveChanges();
         return b;
     }

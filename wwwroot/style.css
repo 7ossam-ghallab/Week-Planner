@@ -167,6 +167,8 @@ html[dir=rtl] .row.today .lbl{border-left:2px solid var(--accent)}
 html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .note{font-size:11px}
 .block.drag{cursor:grabbing;z-index:5;box-shadow:0 8px 22px #0007}
+.block.dup{pointer-events:none;opacity:.86}
+.block.dup .h,.block.dup .del,.block.dup .done{display:none}
 .block.Doing{outline:2px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 4px var(--accent-soft),0 7px 18px #0004}
 .block.Done{filter:saturate(.65);opacity:.65}
 .block.Cancelled{opacity:.5;background-image:repeating-linear-gradient(45deg,#0002 0 6px,transparent 6px 12px)}

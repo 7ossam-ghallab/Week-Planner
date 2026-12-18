@@ -565,7 +565,17 @@ grid.addEventListener('drop', async e => {
 // ---- Move / resize ----
 grid.addEventListener('pointerdown', e => {
   const el = e.target.closest('.block'); if (!el || e.target.closest('.del,.done') || e.button !== 0) return;
-  const b = blocks.find(x => x.id === +el.dataset.id);
+  const b = blocks.find(x => x.id === +el.dataset.id); if (!b) return;
+  if (e.shiftKey) {
+    // Hold Shift and drag a copy to another time/day; the original stays put until drop.
+    const clone = el.cloneNode(true);
+    clone.classList.remove('Doing', 'Done', 'Cancelled'); clone.classList.add('Planned', 'drag', 'dup');
+    clone.removeAttribute('data-tip'); clone.querySelector('.n > .ic')?.remove();
+    el.parentElement.appendChild(clone);
+    drag = { el: clone, b: { ...b, id: 0 }, o: { ...b }, sourceId: b.id, x0: e.clientX, y0: e.clientY, moved: false, mode: 'm', dup: true };
+    el.setPointerCapture(e.pointerId);
+    return;
+  }
   drag = { el, b, o: { ...b }, x0: e.clientX, y0: e.clientY, moved: false, before: snapshot(b.id), mode: e.target.dataset.h || 'm' };
   el.classList.add('drag'); el.setPointerCapture(e.pointerId);
 });
@@ -590,10 +600,15 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', async () => {
   if (!drag) return;
-  const { b, o, mode, moved, before } = drag; drag = null;
-  if (!moved) { draw(); if (mode === 'm') openBlk(b); return; }
-  if (overlaps(b.date, b.startMin, b.endMin, b.id)) { Object.assign(b, o); toast('clash2'); draw(); return; }
+  const { b, o, mode, moved, before, dup, sourceId } = drag; drag = null;
+  if (!moved) { draw(); if (mode === 'm' && !dup) openBlk(b); return; }
   if (b.date === o.date && b.startMin === o.startMin && b.endMin === o.endMin) { draw(); return; }
+  if (overlaps(b.date, b.startMin, b.endMin, dup ? 0 : b.id)) { if (!dup) Object.assign(b, o); toast('clash2'); draw(); return; }
+  if (dup) {
+    const nb = await call('copyBlock', { sourceId, date: b.date, startMin: b.startMin, endMin: b.endMin });
+    if (!nb) return draw();
+    await load(); record(nb.id, null, snapshot(nb.id)); return;
+  }
   await call('updateBlock', { id: b.id, date: b.date, startMin: b.startMin, endMin: b.endMin });
   await load(); record(b.id, before, snapshot(b.id));
 });
