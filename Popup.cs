@@ -15,7 +15,7 @@ namespace WeekPlanner;
 
 static class Ui
 {
-    public const string Stopwatch = "\uE916", Bell = "\uEA8F", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Check = "\uE73E", Calendar = "\uE787", Up = "\uE70E", Down = "\uE70D", Note = "\uE70F";
+    public const string Stopwatch = "\uE916", Bell = "\uEA8F", Pause = "\uE769", Play = "\uE768", Stop = "\uE71A", Check = "\uE73E", Calendar = "\uE787", Up = "\uE70E", Down = "\uE70D", Note = "\uE70F", Clock = "\uE823";
     public static bool Light => AppSettings.Get("theme", "dark") == "light";
     public static bool Space => AppSettings.Get("theme", "dark") == "space";
     // The "radius" setting (0-24) drives every box: notifications, the top island and their inner controls
@@ -121,6 +121,32 @@ static class Ui
     }
     // flat card used inside the island: no border, no stripe
     public static Border Card(UIElement child) => new() { Child = child, Background = Soft, CornerRadius = new CornerRadius(Math.Round(R * 0.8)), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8) };
+    // A labelled island section: a full-width category header in the border colour,
+    // flush with the card's edges, followed by the section content.
+    public static Border Section(string title, SolidColorBrush color, UIElement child, bool rtl = false)
+    {
+        double r = R, inner = Math.Max(0, r - 1.5);
+        var head = new Border
+        {
+            Background = color,
+            CornerRadius = new CornerRadius(inner, inner, 0, 0),
+            Padding = new Thickness(12, 4, 12, 5),
+            Child = Text(title, 11, On(color.Color), true)
+        };
+        var body = new Border { Padding = new Thickness(14, 10, 14, 10), Child = child };
+        var stack = new StackPanel();
+        stack.Children.Add(head);
+        stack.Children.Add(body);
+        return new Border
+        {
+            Background = Soft,
+            BorderBrush = color,
+            BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(r),
+            Child = stack,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
+    }
     public static ProgressBar Bar(double value, Brush fill) => new() { Maximum = 1, Value = value, Height = 4, Margin = new Thickness(0, 8, 0, 0), Foreground = fill, Background = Hex("#33808080"), BorderThickness = new Thickness(0) };
 
     // Notification box: a normal bordered box plus a coloured strip (the "::before") on the leading edge.
@@ -158,8 +184,8 @@ public static class Toasts
 public sealed class IslandProfile
 {
     public string Id = "", Name = "", Pos = "center", Shape = "round";
-    public double Width = 440, HandleSize = 64, Delay = 2;
-    public bool Handle = true, Now = true, Next = true, Notes = true, Timer = true;
+    public double Width = 440, HandleSize = 64, Delay = 2, ShowAfter = 1;
+    public bool Handle = true, Now = true, Next = true, Notes = true, Timer = true, Reminders = true;
     public bool BtnTimer = true, BtnReminder = true, BtnFast = true, BtnNote = true;
     public bool AnyButton => BtnTimer || BtnReminder || BtnFast || BtnNote;
 }
@@ -198,8 +224,9 @@ static class IslandProfiles
         p.Width = Math.Clamp(Num(e, "width", 440), 200, 900);
         p.HandleSize = Math.Clamp(Num(e, "handleSize", 64), 24, 160);
         p.Delay = Math.Clamp(Num(e, "delay", 2), 0, 30);
+        p.ShowAfter = Math.Clamp(Num(e, "showAfter", 1), 0, 10);
         p.Handle = Flag(e, "handle", true); p.Now = Flag(e, "now", true); p.Next = Flag(e, "next", true);
-        p.Notes = Flag(e, "notes", true); p.Timer = Flag(e, "timer", true);
+        p.Notes = Flag(e, "notes", true); p.Timer = Flag(e, "timer", true); p.Reminders = Flag(e, "reminders", true);
         p.BtnTimer = Flag(e, "btnTimer", true); p.BtnReminder = Flag(e, "btnReminder", true);
         p.BtnFast = Flag(e, "btnFast", true); p.BtnNote = Flag(e, "btnNote", true);
         return p;
@@ -215,8 +242,10 @@ static class IslandProfiles
             Handle = Flag(r, "islandHandle", true),
             HandleSize = Math.Clamp(Num(r, "islandHandleSize", 64), 24, 160),
             Delay = Math.Clamp(Num(r, "islandDelay", 2), 0, 30),
+            ShowAfter = Math.Clamp(Num(r, "islandShowAfter", 1), 0, 10),
             Now = Flag(r, "islandNow", true), Next = Flag(r, "islandNext", true),
             Notes = Flag(r, "islandNotes", true), Timer = Flag(r, "islandTimer", true),
+            Reminders = Flag(r, "islandReminders", true),
             BtnTimer = actions, BtnReminder = actions, BtnFast = actions, BtnNote = actions,
         };
     }
@@ -233,7 +262,7 @@ public class TopPopup : Window
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
     [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
 
-    readonly StackPanel info = new(), notesBox = new(), timerBox = new(), form = new();
+    readonly StackPanel info = new(), remindersBox = new(), notesBox = new(), timerBox = new(), form = new();
     readonly UniformGrid actions = new() { Columns = 4 };
     readonly Border root;
     readonly TranslateTransform slide = new();
@@ -253,7 +282,7 @@ public class TopPopup : Window
         ShowInTaskbar = false; ShowActivated = false; ResizeMode = ResizeMode.NoResize; Width = 440; SizeToContent = SizeToContent.Height;
         FontFamily = new FontFamily("Segoe UI");
         var all = new StackPanel();
-        all.Children.Add(info); all.Children.Add(notesBox); all.Children.Add(timerBox); all.Children.Add(actions); all.Children.Add(form);
+        all.Children.Add(info); all.Children.Add(remindersBox); all.Children.Add(notesBox); all.Children.Add(timerBox); all.Children.Add(actions); all.Children.Add(form);
         root = new Border { BorderThickness = new Thickness(0), Padding = new Thickness(16), Margin = new Thickness(18, 12, 18, 22), Child = all, RenderTransform = slide,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 22, ShadowDepth = 4, Direction = 270, Opacity = 0.45 } };
         Content = root;
@@ -276,7 +305,9 @@ public class TopPopup : Window
     }
     static bool HasIslandContent(IslandProfile p) => p.Now || p.Next || p.AnyButton
         || (p.Timer && TimeService.Active() != null)
+        || (p.Reminders && HasReminders())
         || (p.Notes && NotesService.HasIslandNotes());
+    static bool HasReminders() { using var db = new AppDb(); long now = TimeService.Now; return db.Reminders.Any(r => r.Status == "Pending" && r.DueAt >= now); }
     IslandProfile? ProfileById(string id) => IslandProfiles.All().FirstOrDefault(x => x.Id == id);
 
     // Rebuilds language-dependent island chrome (the active island's action buttons and any
@@ -295,8 +326,10 @@ public class TopPopup : Window
         if (p.BtnReminder) actions.Children.Add(Ui.GlowBtn(Ui.Bell, Ar ? "تذكير" : "Reminder", ReminderForm));
         if (p.BtnFast) actions.Children.Add(Ui.Btn("\uE945", Ar ? "سريع" : "Fast", FastForm, Ui.AccentHex));
         if (p.BtnNote) actions.Children.Add(Ui.GlowBtn(Ui.PaperIcon(Ui.Hex("#10141A"), 12), Ar ? "ملاحظة" : "Note", NoteForm));
-        // Buttons expand to fill the island's width: as many equal columns as enabled buttons.
-        actions.Columns = Math.Max(1, actions.Children.Count);
+        // With 3-4 buttons a single row makes the labels too narrow and clips them,
+        // so those lay out on two rows (2 columns). One/two buttons stay in one row.
+        int count = Math.Max(1, actions.Children.Count);
+        actions.Columns = count > 2 ? 2 : count;
     }
 
     void ShowIsland()
@@ -395,7 +428,7 @@ public class TopPopup : Window
         if (!IsVisible)
         {
             if (hovered == null || busy || GetAsyncKeyState(1) < 0 || !popupOn) return;
-            if ((now - hoverSince).TotalMilliseconds < 250) return;
+            if ((now - hoverSince).TotalSeconds < hovered.ShowAfter) return;
             if (!HasIslandContent(hovered)) return;
             active = hovered; builtKey = "";
             form.Children.Clear(); Refresh(); left = null;
@@ -405,7 +438,7 @@ public class TopPopup : Window
         GetWindowRect(new System.Windows.Interop.WindowInteropHelper(this).Handle, out var r);
         bool overWin = m.X >= r.L && m.X <= r.R && m.Y >= r.T && m.Y <= r.B;
         // Hovering another island's spot for a moment swaps to that island (one at a time).
-        if (!overWin && hovered != null && hovered.Id != active.Id && (now - hoverSince).TotalMilliseconds >= 250 && HasIslandContent(hovered))
+        if (!overWin && hovered != null && hovered.Id != active.Id && (now - hoverSince).TotalSeconds >= hovered.ShowAfter && HasIslandContent(hovered))
         {
             // Previous island disappears immediately (no exit animation mid-jump); the new
             // one plays its normal entrance animation at its own position.
@@ -429,6 +462,15 @@ public class TopPopup : Window
     static string Clock(int min) => DateTime.Today.AddMinutes(min).ToString(AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm" : "h:mm tt",
         CultureInfo.GetCultureInfo(AppSettings.Lang() == "ar" ? "ar-EG" : "en-US"));
     string Mins(int m) => m >= 60 ? $"{m / 60} {(Ar ? "س" : "h")} {m % 60} {(Ar ? "د" : "m")}" : $"{m} {(Ar ? "دقيقة" : "min")}";
+    string When(long due)
+    {
+        var dt = DateTimeOffset.FromUnixTimeMilliseconds(due).LocalDateTime;
+        var ci = CultureInfo.GetCultureInfo(Ar ? "ar-EG" : "en-US");
+        var tf = AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm" : "h:mm tt";
+        if (dt.Date == DateTime.Today) return dt.ToString(tf, ci);
+        if (dt.Date == DateTime.Today.AddDays(1)) return (Ar ? "بكرة " : "Tomorrow ") + dt.ToString(tf, ci);
+        return dt.ToString("d MMM", ci) + " · " + dt.ToString(tf, ci);
+    }
 
     // Plain-text snippet of a note body (which may hold sanitized HTML from the rich editor).
     static string Snippet(string? body)
@@ -444,6 +486,11 @@ public class TopPopup : Window
     {
         HideIsland(animate: false);
         if (Application.Current.MainWindow is MainWindow mw) { mw.ShowMain(); mw.OpenNotesView(); }
+    }
+    void OpenRemindersPage()
+    {
+        HideIsland(animate: false);
+        if (Application.Current.MainWindow is MainWindow mw) { mw.ShowMain(); mw.OpenRemindersView(); }
     }
 
     // shape: round = follows the radius setting, pill = capsule, notch = attached to the screen edge. The island never has a border.
@@ -473,15 +520,11 @@ public class TopPopup : Window
             var type = b == null ? null : db.BlockTypes.Find(b.TypeId);
             var color = Ui.Hex(type?.Color ?? "#8A94A3");
             var p = new StackPanel();
-            var h = new StackPanel { Orientation = Orientation.Horizontal };
-            h.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
-            h.Children.Add(Ui.Text(head, 11, Ui.Dim));
-            p.Children.Add(h);
             var subName = b == null || b.SubId == 0 ? null : db.BlockSubcategories.Find(b.SubId)?.Name;
             p.Children.Add(Ui.Text(b == null ? empty : Ui.TypeName(type?.Name ?? "?") + (string.IsNullOrWhiteSpace(subName) ? "" : " · " + subName), 18, Ui.Fg, true));
             if (b != null) p.Children.Add(Ui.Text(detail, 12, Ui.Dim));
             if (progress != null) p.Children.Add(Ui.Bar(progress.Value, color));
-            info.Children.Add(Ui.Card(p));
+            info.Children.Add(Ui.Section(head, color, p, Ar));
         }
         if (active.Now)
             Section(cur, Ar ? "دلوقتي" : "Now", Ar ? "مفيش حاجة دلوقتي" : "Nothing right now",
@@ -491,25 +534,57 @@ public class TopPopup : Window
             Section(next, Ar ? "الجاي" : "Next", Ar ? "مفيش بلوك جاي" : "No upcoming block",
                 next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(Ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
 
-        // Notes flagged for the island (at most three), newest first. Clicking one opens the Notes page.
+        // Notes flagged for the island (at most three), newest first, grouped under
+        // one "Notes" section. Clicking a note opens the Notes page.
         notesBox.Children.Clear();
         if (active.Notes)
         {
-            foreach (var n in db.Notes.AsNoTracking().Where(x => x.Island).OrderByDescending(x => x.UpdatedAt).Take(NotesService.IslandMax).ToList())
+            var notes = db.Notes.AsNoTracking().Where(x => x.Island).OrderByDescending(x => x.UpdatedAt).Take(NotesService.IslandMax).ToList();
+            if (notes.Count > 0)
             {
-                var p = new StackPanel();
-                var h = new StackPanel { Orientation = Orientation.Horizontal };
-                var noteIcon = Ui.PaperIcon(Ui.Dim, 11); noteIcon.Margin = new Thickness(0, 0, 7, 0);
-                h.Children.Add(noteIcon);
-                h.Children.Add(Ui.Text(Ar ? "ملاحظة" : "Note", 11, Ui.Dim));
-                p.Children.Add(h);
-                p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
-                var snip = Snippet(n.Body);
-                if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
-                var card = Ui.Card(p);
-                card.Cursor = Cursors.Hand;
-                card.MouseLeftButtonUp += (_, _) => OpenNotesPage();
-                notesBox.Children.Add(card);
+                var group = new StackPanel();
+                for (int i = 0; i < notes.Count; i++)
+                {
+                    if (i > 0) group.Children.Add(new Border { Height = 1, Background = Ui.Edge, Margin = new Thickness(0, 8, 0, 8) });
+                    var n = notes[i];
+                    var p = new StackPanel();
+                    p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
+                    var snip = Snippet(n.Body);
+                    if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
+                    var item = new Border { Child = p, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                    item.MouseLeftButtonUp += (_, _) => OpenNotesPage();
+                    group.Children.Add(item);
+                }
+                notesBox.Children.Add(Ui.Section(Ar ? "ملاحظات" : "Notes", Ui.Accent, group, Ar));
+            }
+        }
+
+        // Pending reminders (upcoming first, at most three), grouped under one
+        // "Reminders" section. Clicking a reminder opens the Reminders page.
+        remindersBox.Children.Clear();
+        if (active.Reminders)
+        {
+            long now = TimeService.Now;
+            var pending = db.Reminders.AsNoTracking().Where(x => x.Status == "Pending" && x.DueAt >= now).OrderBy(x => x.DueAt).Take(3).ToList();
+            if (pending.Count > 0)
+            {
+                var group = new StackPanel();
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    if (i > 0) group.Children.Add(new Border { Height = 1, Background = Ui.Edge, Margin = new Thickness(0, 8, 0, 8) });
+                    var r = pending[i];
+                    var p = new StackPanel();
+                    var h = new StackPanel { Orientation = Orientation.Horizontal };
+                    var remIcon = Ui.Icon(Ui.Clock, 12, Ui.Dim); remIcon.Margin = new Thickness(0, 0, 7, 0);
+                    h.Children.Add(remIcon);
+                    h.Children.Add(Ui.Text(When(r.DueAt), 11, Ui.Dim));
+                    p.Children.Add(h);
+                    p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(r.Title) ? (Ar ? "تذكير" : "Reminder") : r.Title, 16, Ui.Fg, true));
+                    var item = new Border { Child = p, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                    item.MouseLeftButtonUp += (_, _) => OpenRemindersPage();
+                    group.Children.Add(item);
+                }
+                remindersBox.Children.Add(Ui.Section(Ar ? "تذكيرات" : "Reminders", Ui.Hex("#E8AD43"), group, Ar));
             }
         }
 
@@ -525,7 +600,7 @@ public class TopPopup : Window
         row.Children.Add(Ui.Btn(run ? Ui.Pause : Ui.Play, run ? (Ar ? "إيقاف مؤقت" : "Pause") : (Ar ? "كمّل" : "Resume"), () => TimeService.Act(t.Id, run ? "Pause" : "Resume"), Ui.AccentHex));
         row.Children.Add(Ui.Btn(Ui.Stop, Ar ? "إنهاء" : "Stop", () => TimeService.Act(t.Id, "Stop")));
         box.Children.Add(row);
-        timerBox.Children.Add(Ui.Card(box));
+        timerBox.Children.Add(Ui.Section(Ar ? "تايمر" : "Timer", Ui.Accent, box, Ar));
     }
 
     TextBox Field(string label, string value)

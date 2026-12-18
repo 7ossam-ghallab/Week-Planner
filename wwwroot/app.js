@@ -2,7 +2,7 @@
 const pending = new Map(); let nextId = 1;
 const wv = window.chrome && window.chrome.webview;
 if (wv) wv.addEventListener('message', e => {
-  if (e.data.push === 'time') { loadTime(); if (view === 'stats') loadStats(); return; }
+  if (e.data.push === 'time') { loadTime(); if (view === 'stats') loadStats(); else if (!isPage()) load(); return; }
   if (e.data.push === 'notes') { if (view === 'notes') loadNotes(); return; }
   if (e.data.push) { if (!drag) load(); return; }
   const r = pending.get(e.data.id); if (r) { pending.delete(e.data.id); r(e.data.result); }
@@ -11,8 +11,8 @@ const call = (action, data = {}) => new Promise(res => { const id = nextId++; pe
 
 // ---- Settings & i18n ----
 const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, quitOnClose:false, popupOn:true, accent:'auto', rowH:84, alertsOn:true, leadMin:15, repeat:0, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
-  islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandNow:true, islandNext:true, islandTimer:true, islandActions:true,
-  islands:[{ id:'default', name:'', pos:'center', shape:'round', width:440, handle:true, handleSize:64, delay:2, now:true, next:true, notes:true, timer:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true }] };
+  islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandShowAfter:1, islandNow:true, islandNext:true, islandTimer:true, islandReminders:true, islandActions:true,
+  islands:[{ id:'default', name:'', pos:'center', shape:'round', width:440, handle:true, handleSize:64, delay:2, showAfter:1, now:true, next:true, notes:true, timer:true, reminders:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true }] };
 let S = { ...DEF };
 const I18N = {
   ar: { today:'النهاردة', prev:'السابق', next:'التالي', h:'س', min:'دقيقة', vw:'أسبوع', vm:'شهر', vy:'سنة', vt:'التايمر', vr:'التذكيرات', vn:'ملاحظات', vs:'الإحصائيات', popupOn:'القايمة العلوية',
@@ -43,16 +43,16 @@ Object.assign(I18N.en, { alertsOn:'Alerts', leadMin:'Warn before appointment', r
   undone:'Undone', redone:'Redone', timeBad:'End must be after start', busy:'Busy', untitled:'Appointment', sBlocks:'Blocks', sDone:'done', sUpcoming:'Upcoming', sNext:'Next', blkWord:'blocks', apptWord:'appts', noteIcon:'Has notes' });
 Object.assign(I18N.ar, { previewIsland:'جرّب الجزيرة الآن', cont:'كمّل', sq:'حادة', sizeXL:'كبير جدًا', cData:'البيانات', cIsland:'الجزيرة العلوية', cAlerts:'التنبيهات',
   islandPos:'مكان الظهور', pCenter:'الوسط', pLeft:'الشمال', pRight:'اليمين', islandShape:'الشكل', shRound:'حسب الاستدارة', shPill:'كبسولة', shNotch:'ملتصقة بالحافة',
-  islandWidth:'العرض', wS:'صغير', wM:'وسط', wL:'كبير', islandDelay:'تختفي بعد', islandNow:'عرض «دلوقتي»', islandNext:'عرض «الجاي»', islandTimer:'عرض التايمر الشغال', islandActions:'أزرار تايمر / تذكير',
-  islandHint:'بتظهر لما تحط الماوس على المقبض الصغير في حافة الشاشة العلوية (أو على الحافة نفسها). اسحب لفوق عليها (أو استخدم زر الملاحظة) عشان تكتب ملاحظة سريعة. المقبض تقدر تخفيه أو تغيّر حجمه من هنا.', sec:'ث',
+  islandWidth:'العرض', wS:'صغير', wM:'وسط', wL:'كبير', islandDelay:'تختفي بعد', islandShowAfter:'تظهر بعد', islandNow:'عرض «دلوقتي»', islandNext:'عرض «الجاي»', islandTimer:'عرض التايمر الشغال', islandReminders:'عرض التذكيرات', islandActions:'أزرار تايمر / تذكير', remWord:'تذكير',
+  islandHint:'بتظهر لما تحط الماوس على المقبض الصغير في حافة الشاشة العلوية (أو على الحافة نفسها) وتستقر عليه للمدة اللي تحددها في «تظهر بعد». اسحب لفوق عليها (أو استخدم زر الملاحظة) عشان تكتب ملاحظة سريعة. المقبض تقدر تخفيه أو تغيّر حجمه من هنا.', sec:'ث',
   islandHandle:'مقبض الظهور', islandHandleSize:'حجم المقبض', islandNotes:'ملاحظات الجزيرة', space:'الفضاء',
   dataTitle:'نسخ احتياطي', dataText:'بياناتك محفوظة على الجهاز بس. لو الجهاز اتفرمت أو البرنامج اتمسح هتروح، فخد نسخة احتياطية من وقت للتاني.',
   exportBtn:'تصدير البيانات', importBtn:'استيراد بيانات', openFolder:'فتح مجلد البيانات',
   importAsk:'الاستيراد هيستبدل كل البيانات الحالية (هتتحفظ نسخة تلقائية قبله). تكمل؟', exported:'تم التصدير', imported:'تم الاستيراد', importBad:'الملف ده مش نسخة صالحة', noNotes:'مفيش ملاحظات', blkDate:'التاريخ', blkLen:'المدة', blkAppts:'المواعيد جوه البلوك', edit:'تعديل' });
 Object.assign(I18N.en, { previewIsland:'Preview island', cont:'Continue', sq:'Sharp', sizeXL:'Extra large', cData:'Data', cIsland:'Top island', cAlerts:'Alerts',
   islandPos:'Appears at', pCenter:'Center', pLeft:'Left', pRight:'Right', islandShape:'Shape', shRound:'Follow roundness', shPill:'Pill', shNotch:'Attached to edge',
-  islandWidth:'Width', wS:'Small', wM:'Medium', wL:'Large', islandDelay:'Hides after', islandNow:'Show “Now”', islandNext:'Show “Next”', islandTimer:'Show running timer', islandActions:'Timer / reminder buttons',
-  islandHint:'It drops down when the mouse rests on the small handle at the top edge (or anywhere on the top edge). Swipe up on it (or use the Note button) for a quick note. You can hide or resize the handle here.', sec:'s',
+  islandWidth:'Width', wS:'Small', wM:'Medium', wL:'Large', islandDelay:'Hides after', islandShowAfter:'Appears after', islandNow:'Show “Now”', islandNext:'Show “Next”', islandTimer:'Show running timer', islandReminders:'Show reminders', islandActions:'Timer / reminder buttons', remWord:'Reminder',
+  islandHint:'It drops down when the mouse rests on the small handle at the top edge (or anywhere on the top edge) for the “Appears after” time. Swipe up on it (or use the Note button) for a quick note. You can hide or resize the handle here.', sec:'s',
   islandHandle:'Hover handle', islandHandleSize:'Handle size', islandNotes:'Island notes', space:'Space',
   dataTitle:'Backup', dataText:'Your data lives on this device only. If the PC is reset or the app is deleted it is gone, so export a backup from time to time.',
   exportBtn:'Export data', importBtn:'Import data', openFolder:'Open data folder',
@@ -97,20 +97,23 @@ function islandProfileFromLegacy(s){
   const act = s.islandActions !== false;
   return { id:'default', name:'', pos:s.islandPos || 'center', shape:s.islandShape || 'round', width:s.islandWidth || 440,
     handle:s.islandHandle !== false, handleSize:s.islandHandleSize || 64, delay:s.islandDelay || 2,
-    now:s.islandNow !== false, next:s.islandNext !== false, notes:s.islandNotes !== false, timer:s.islandTimer !== false,
+    showAfter:s.islandShowAfter ?? 1,
+    now:s.islandNow !== false, next:s.islandNext !== false, notes:s.islandNotes !== false, timer:s.islandTimer !== false, reminders:s.islandReminders !== false,
     btnTimer:act, btnReminder:act, btnFast:act, btnNote:act };
 }
 function normalizeIslands(){
   if (!Array.isArray(S.islands) || !S.islands.length) S.islands = [islandProfileFromLegacy(S)];
   S.islands.forEach((p, i) => {
     p.id ||= 'i' + i; p.name ||= ''; p.pos ||= 'center'; p.shape ||= 'round'; p.width ||= 440; p.handleSize ||= 64; p.delay ||= 2;
-    for (const k of ['handle', 'now', 'next', 'notes', 'timer', 'btnTimer', 'btnReminder', 'btnFast', 'btnNote']) if (p[k] === undefined) p[k] = true;
+    if (p.showAfter === undefined || p.showAfter === null || isNaN(+p.showAfter)) p.showAfter = 1;
+    p.showAfter = clamp(+p.showAfter, 0, 10);
+    for (const k of ['handle', 'now', 'next', 'notes', 'timer', 'reminders', 'btnTimer', 'btnReminder', 'btnFast', 'btnNote']) if (p[k] === undefined) p[k] = true;
   });
 }
 function newIslandProfile(){
   const pos = ['left', 'right', 'center'][S.islands.length % 3];
-  return { id:'i' + Date.now().toString(36), name:'', pos, shape:'round', width:440, handle:true, handleSize:64, delay:2,
-    now:true, next:true, notes:true, timer:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true };
+  return { id:'i' + Date.now().toString(36), name:'', pos, shape:'round', width:440, handle:true, handleSize:64, delay:2, showAfter:1,
+    now:true, next:true, notes:true, timer:true, reminders:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true };
 }
 const isTime = () => view === 'timers' || view === 'reminders';
 const isPage = () => isTime() || view === 'stats' || view === 'notes';
@@ -153,8 +156,23 @@ function toast(k){ const el = $('toast'); el.textContent = t(k); el.classList.ad
 function $(id){ return document.getElementById(id); }
 const loc = () => S.lang === 'ar' ? 'ar-EG' : 'en-US';
 
-let view = 'week', current = new Date(), types = [], subs = [], blocks = [], events = [], tmap = {}, drag = null, R = null;
+let view = 'week', current = new Date(), types = [], subs = [], blocks = [], events = [], reminders = [], tmap = {}, drag = null, R = null;
 const overlaps = (date, s, e, ignore) => blocks.some(b => b.id !== ignore && b.date === date && s < b.endMin && e > b.startMin);
+
+// Pending reminders grouped by local calendar day (yyyy-mm-dd), sorted by time.
+const remMin = r => { const d = new Date(r.dueAt); return d.getHours() * 60 + d.getMinutes(); };
+const remText = r => r.title || t('remWord');
+const remNote = r => `${t('remWord')} · ${fmt(remMin(r))} · ${remText(r)}`;
+function remindersByDay(){
+  const by = {};
+  for (const r of reminders){
+    if (r.status !== 'Pending') continue;
+    const d = new Date(r.dueAt), k = iso(d);
+    (by[k] ??= []).push(r);
+  }
+  for (const k in by) by[k].sort((a, b) => a.dueAt - b.dueAt);
+  return by;
+}
 
 function rangeOf(){
   const c = new Date(current); c.setHours(0,0,0,0);
@@ -300,7 +318,7 @@ async function load(){
   if (view === 'notes') { applyStatic(); return loadNotes(); }
   R = rangeOf();
   const r = await call('getRange', { start: iso(R.fs), end: iso(R.fe) });
-  types = r.types; subs = r.subs || []; blocks = r.blocks; events = r.events; tmap = Object.fromEntries(types.map(x => [x.id, x]));
+  types = r.types; subs = r.subs || []; blocks = r.blocks; events = r.events; reminders = r.reminders || []; tmap = Object.fromEntries(types.map(x => [x.id, x]));
   blocks.forEach(b => tmap[b.typeId] ??= { id: b.typeId, name: '?', color: '#888888' });
   draw();
 }
@@ -340,15 +358,16 @@ function blockHtml(b){
 }
 
 function drawWeek(){
-  const days = [...Array(7)].map((_, i) => addDays(R.s, i)), wd = new Intl.DateTimeFormat(loc(), { weekday: 'long' });
+  const days = [...Array(7)].map((_, i) => addDays(R.s, i)), wd = new Intl.DateTimeFormat(loc(), { weekday: 'long' }), rb = remindersByDay();
   const width = (END_H - START_H) * HOUR_PX, step = HOUR_PX < 40 ? 3 : HOUR_PX < 56 ? 2 : 1;
   let html = `<div class="row head"><div class="lbl"></div><div class="track" style="width:${width}px">` +
     [...Array(END_H - START_H)].map((_, i) => i % step ? '' : `<span class="tick" style="left:${i*HOUR_PX}px">${tickLbl(START_H + i)}</span>`).join('') + `</div></div>`;
   const todayIso = iso(new Date()), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   for (const d of days){
     const key = iso(d), isToday = key === todayIso;
+    const rems = (rb[key] || []).map(r => { const m = remMin(r); return `<div class="rmk" data-rem="${r.id}" data-tip="${esc(remNote(r))}" style="left:${px(m)}px">${ic('clock')}<span>${fmt(m)} · ${esc(remText(r))}</span></div>`; }).join('');
     html += `<div class="row ${isToday ? 'today' : ''}" data-date="${key}"><div class="lbl"><b>${wd.format(d)}</b><span>${d.getDate()}</span></div>
-      <div class="track" style="width:${width}px">${blocks.filter(b => b.date === key).map(blockHtml).join('')}${isToday ? `<div class="now" style="left:${px(nowMin)}px"></div>` : ''}</div></div>`;
+      <div class="track" style="width:${width}px">${rems}${blocks.filter(b => b.date === key).map(blockHtml).join('')}${isToday ? `<div class="now" style="left:${px(nowMin)}px"></div>` : ''}</div></div>`;
   }
   $('grid').innerHTML = html;
 }
@@ -375,28 +394,32 @@ function aggregate(){
   return by;
 }
 
-function monthTip(a){
-  if (!a) return '';
-  const lines = [t('stPlannedVsDone') + ': ' + hrs(a.total) + ' / ' + hrs(a.doneMin) + ' ' + t('h')];
-  Object.entries(a.types).sort((x, y) => y[1] - x[1]).forEach(([id, m]) => lines.push('• ' + tname(tmap[id]) + ': ' + hrs(m) + ' ' + t('h')));
-  if (a.blocks) lines.push(t('stBlockCount') + ': ' + a.blocks + ' · ' + t('stDoneCount') + ': ' + a.doneBlocks);
-  if (a.cancelled) lines.push(t('stCancelled') + ': ' + a.cancelled);
-  if (a.missed) lines.push(t('stMissed') + ': ' + a.missed);
-  return esc(lines.join('\n'));
+function monthTip(a, rems = []){
+  const lines = [];
+  if (a){
+    lines.push(t('stPlannedVsDone') + ': ' + hrs(a.total) + ' / ' + hrs(a.doneMin) + ' ' + t('h'));
+    Object.entries(a.types).sort((x, y) => y[1] - x[1]).forEach(([id, m]) => lines.push('• ' + tname(tmap[id]) + ': ' + hrs(m) + ' ' + t('h')));
+    if (a.blocks) lines.push(t('stBlockCount') + ': ' + a.blocks + ' · ' + t('stDoneCount') + ': ' + a.doneBlocks);
+    if (a.cancelled) lines.push(t('stCancelled') + ': ' + a.cancelled);
+    if (a.missed) lines.push(t('stMissed') + ': ' + a.missed);
+  }
+  rems.forEach(r => lines.push('⏰ ' + fmt(remMin(r)) + ' · ' + remText(r)));
+  return lines.length ? esc(lines.join('\n')) : '';
 }
 
 function drawMonth(){
-  const wd = new Intl.DateTimeFormat(loc(), { weekday: 'short' }), by = aggregate(), todayIso = iso(new Date());
+  const wd = new Intl.DateTimeFormat(loc(), { weekday: 'short' }), by = aggregate(), rb = remindersByDay(), todayIso = iso(new Date());
   const dayOfMonth = k => { const d = parseIso(k); return d.getMonth() === R.s.getMonth(); };
   let max = 1, sum = 0, sumDone = 0, sumBlocks = 0, sumDoneB = 0, sumMiss = 0, typeSum = {};
   for (const [k, a] of Object.entries(by)) if (dayOfMonth(k)) { max = Math.max(max, a.total); sum += a.total; sumDone += a.doneMin; sumBlocks += a.blocks; sumDoneB += a.doneBlocks; sumMiss += a.missed; Object.entries(a.types).forEach(([id, m]) => typeSum[id] = (typeSum[id] || 0) + m); }
   let cells = '';
   for (let i = 0; i < 42; i++){
-    const d = addDays(R.fs, i), key = iso(d), a = by[key], im = d.getMonth() === R.s.getMonth();
+    const d = addDays(R.fs, i), key = iso(d), a = by[key], rems = rb[key] || [], im = d.getMonth() === R.s.getMonth();
     const segs = a ? Object.entries(a.types).sort((x, y) => y[1] - x[1]).map(([id, m]) => `<u style="flex:${m};background:${tmap[id].color}"></u>`).join('') : '';
     const load = a && im ? Math.round(a.total / max * 100) : 0;
-    cells += `<div class="mday ${im ? '' : 'out'} ${key === todayIso ? 'today' : ''} ${a ? 'has' : ''}" data-date="${key}" data-tip="${monthTip(a)}" style="--load:${load}%">
-      <div class="mday-h"><b>${d.getDate()}</b>${a && a.cancelled ? `<i class="mcancel" title="${t('stCancelled')}"></i>` : ''}</div>
+    const remIc = rems.length ? `<span class="mclock" title="${esc(rems.map(remNote).join('\n'))}">${ic('clock')}${rems.length > 1 ? rems.length : ''}</span>` : '';
+    cells += `<div class="mday ${im ? '' : 'out'} ${key === todayIso ? 'today' : ''} ${a ? 'has' : ''}" data-date="${key}" data-tip="${monthTip(a, rems)}" style="--load:${load}%">
+      <div class="mday-h"><b>${d.getDate()}</b><span class="mday-ics">${remIc}${a && a.cancelled ? `<i class="mcancel" title="${t('stCancelled')}"></i>` : ''}</span></div>
       <div class="mbar">${segs}</div>
       <div class="mday-meta"><em>${a ? hrs(a.total) + ' ' + t('h') : ''}</em>${a ? `<small>${a.blocks} ${t('stBlocksUnit')} · ${a.doneBlocks} ${t('stDoneCount')}</small>` : ''}${a && a.missed ? '<s class="miss" title="' + t('stMissed') + '"></s>' : ''}</div>
     </div>`;
@@ -411,14 +434,14 @@ function drawMonth(){
 }
 
 function drawYear(){
-  const y = R.s.getFullYear(), by = aggregate(), mf = new Intl.DateTimeFormat(loc(), { month: 'long' }), todayIso = iso(new Date());
+  const y = R.s.getFullYear(), by = aggregate(), rb = remindersByDay(), mf = new Intl.DateTimeFormat(loc(), { month: 'long' }), todayIso = iso(new Date());
   let html = '<div class="ygrid">';
   for (let m = 0; m < 12; m++){
     const first = new Date(y, m, 1), n = new Date(y, m + 1, 0).getDate();
     let cells = '<i></i>'.repeat((first.getDay() - S.weekStart + 7) % 7);
     for (let d = 1; d <= n; d++){
-      const key = iso(new Date(y, m, d)), a = by[key], mins = a ? a.total : 0;
-      cells += `<div class="yd ${key === todayIso ? 'today' : ''}" data-date="${key}" data-tip="${monthTip(a)}" title="${mins ? hrs(mins) + ' ' + t('h') : ''}" style="--k:${Math.min(mins / 600, 1) * 85}%">${d}</div>`;
+      const key = iso(new Date(y, m, d)), a = by[key], rems = rb[key] || [], mins = a ? a.total : 0;
+      cells += `<div class="yd ${key === todayIso ? 'today' : ''}" data-date="${key}" data-tip="${monthTip(a, rems)}" title="${mins ? hrs(mins) + ' ' + t('h') : ''}" style="--k:${Math.min(mins / 600, 1) * 85}%">${d}${rems.length ? `<span class="ydrem">${ic('clock')}</span>` : ''}</div>`;
     }
     html += `<div class="ymonth"><h4 data-month="${m}">${mf.format(first)}</h4><div class="ydays">${cells}</div></div>`;
   }
@@ -598,6 +621,7 @@ window.addEventListener('pointerup', async () => {
 
 // ---- Delete block / appointment dialog ----
 grid.addEventListener('click', async e => {
+  if (e.target.closest('.rmk')) { view = 'reminders'; return load(); }
   const lb = e.target.closest('.evl');
   if (lb) { const ev = events.find(x => x.id === +lb.dataset.ev); return openEv(ev, blocks.find(x => x.id === ev.blockId)); }
   const blk = e.target.closest('.block'); if (!blk) return;
@@ -653,9 +677,10 @@ function islandsHtml(){
     ${row(p, 'width', t('islandWidth'), [[380, t('wS')], [440, t('wM')], [520, t('wL')]])}
     ${row(p, 'handle', t('islandHandle'), onoff)}
     ${row(p, 'handleSize', t('islandHandleSize'), [[40, t('sizeS')], [64, t('sizeM')], [96, t('sizeL')]])}
+    ${row(p, 'showAfter', t('islandShowAfter'), [[0, '0 ' + t('sec')], [1, '1 ' + t('sec')], [2, '2 ' + t('sec')], [3, '3 ' + t('sec')], [5, '5 ' + t('sec')]])}
     ${row(p, 'delay', t('islandDelay'), [[1, '1 ' + t('sec')], [2, '2 ' + t('sec')], [4, '4 ' + t('sec')], [8, '8 ' + t('sec')]])}
     <div class="island-group">${t('islandSections')}</div>
-    ${row(p, 'now', t('islandNow'), onoff)}${row(p, 'next', t('islandNext'), onoff)}${row(p, 'notes', t('islandNotes'), onoff)}${row(p, 'timer', t('islandTimer'), onoff)}
+    ${row(p, 'now', t('islandNow'), onoff)}${row(p, 'next', t('islandNext'), onoff)}${row(p, 'notes', t('islandNotes'), onoff)}${row(p, 'reminders', t('islandReminders'), onoff)}${row(p, 'timer', t('islandTimer'), onoff)}
     <div class="island-group">${t('islandButtons')}</div>
     ${row(p, 'btnTimer', t('btnTimerL'), onoff)}${row(p, 'btnReminder', t('btnReminderL'), onoff)}${row(p, 'btnFast', t('btnFastL'), onoff)}${row(p, 'btnNote', t('btnNoteL'), onoff)}
   </div>`).join('');
@@ -791,7 +816,7 @@ async function init(){
 // ---- Drag empty space to pan the timeline ----
 let pan = null;
 $('scroll').addEventListener('pointerdown', e => {
-  if (view !== 'week' || e.button !== 0 || e.target.closest('.block,.evl,button') || e.offsetX >= e.target.clientWidth && e.target.id === 'scroll') return;
+  if (view !== 'week' || e.button !== 0 || e.target.closest('.block,.evl,.rmk,button') || e.offsetX >= e.target.clientWidth && e.target.id === 'scroll') return;
   pan = { x: e.clientX, y: e.clientY, l: sc().scrollLeft, t: sc().scrollTop }; sc().classList.add('pan'); e.preventDefault();
 });
 window.addEventListener('pointermove', e => { if (pan) { sc().scrollLeft = pan.l - (e.clientX - pan.x); sc().scrollTop = pan.t - (e.clientY - pan.y); } });

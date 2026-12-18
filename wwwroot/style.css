@@ -183,6 +183,14 @@ html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .ev.Pending,.evl.Pending{background:#d8dfeb}.ev.Warned,.evl.Warned{background:#ffca57}.ev.Missed{background:#f16b75}.evl.Missed{background:#e5484d;color:#fff}
 .ev.Confirmed{background:#3fd49a}.evl.Confirmed{background:#2fa56f;color:#fff}.ev.Skipped{background:#8794a9}.evl.Skipped{background:#7a8699;color:#fff}
 
+/* ---- reminders on the calendar ---- */
+.rmk{position:absolute;top:3px;height:18px;display:inline-flex;align-items:center;gap:4px;padding:0 6px;max-width:170px;
+  border-radius:6px;background:color-mix(in srgb,#E8AD43 20%,var(--panel));border:1px solid color-mix(in srgb,#E8AD43 55%,var(--line));
+  color:var(--text);font-size:10px;font-weight:650;white-space:nowrap;overflow:hidden;cursor:pointer;z-index:5;box-shadow:0 2px 6px #0002}
+.rmk .ic{width:11px;height:11px;flex:none;color:#E8AD43}
+.rmk span{overflow:hidden;text-overflow:ellipsis}
+.rmk:hover{border-color:#E8AD43;z-index:6}
+
 /* ---- stats ---- */
 #bottom{padding:8px 26px 18px}
 #stats{display:flex;gap:12px;align-items:stretch;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
@@ -215,8 +223,10 @@ html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .ygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .ymonth{padding:15px}.ymonth h4{margin:0 0 8px;font-size:14px;cursor:pointer}.ymonth h4:hover{color:var(--accent)}
 .ydays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-.yd{aspect-ratio:1;border-radius:max(calc(var(--r) * .4),2px);border:1px solid transparent;font-size:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+.yd{position:relative;aspect-ratio:1;border-radius:max(calc(var(--r) * .4),2px);border:1px solid transparent;font-size:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;
   background:color-mix(in srgb,var(--accent) var(--k,0%),var(--line))}
+.ydrem{position:absolute;inset-inline-end:1px;top:1px;width:8px;height:8px;color:#E8AD43;pointer-events:none}
+.ydrem .ic{display:block;width:8px;height:8px}
 
 /* ---- timers / reminders pages ---- */
 .page{direction:var(--dir);max-width:1040px;margin:0 auto;padding:8px 0 18px}
@@ -415,6 +425,9 @@ dialog .hint{display:block;margin:-6px 0 12px}
 .mday{min-height:112px;text-align:start}
 .mday.has{cursor:pointer}
 .mday-h{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mday-ics{display:flex;align-items:center;gap:4px}
+.mclock{display:inline-flex;align-items:center;gap:2px;color:#E8AD43;font-size:10px;font-weight:700}
+.mclock .ic{width:13px;height:13px}
 .mday b{font-size:15px;font-weight:750}
 .mc{display:none}
 .mcancel{width:9px;height:9px;border-radius:50%;background:#8794a9;opacity:.85;flex:none}

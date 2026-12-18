@@ -59,6 +59,12 @@ public partial class MainWindow : Window
         try { if (Web.CoreWebView2 != null) await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#views button[data-v=notes]')?.click();"); }
         catch (Exception ex) { App.Log(ex); }
     }
+    public async void OpenRemindersView()
+    {
+        await Task.Delay(300);
+        try { if (Web.CoreWebView2 != null) await Web.CoreWebView2.ExecuteScriptAsync("document.querySelector('#views button[data-v=reminders]')?.click();"); }
+        catch (Exception ex) { App.Log(ex); }
+    }
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         // By default closing the window only hides it to the tray. With "Quit completely on
@@ -236,7 +242,10 @@ public partial class MainWindow : Window
         using var db = new AppDb();
         var blocks = db.Blocks.Where(b => b.Date.CompareTo(start) >= 0 && b.Date.CompareTo(end) <= 0).ToList();
         var ids = blocks.Select(b => b.Id).ToList();
-        return new { types = db.BlockTypes.ToList(), subs = db.BlockSubcategories.ToList(), blocks, events = db.QuickEvents.Where(q => ids.Contains(q.BlockId)).ToList() };
+        long from = new DateTimeOffset(DateTime.ParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToUnixTimeMilliseconds();
+        long to = new DateTimeOffset(DateTime.ParseExact(end, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(1)).ToUnixTimeMilliseconds();
+        var reminders = db.Reminders.Where(r => r.Status != "Cancelled" && r.DueAt >= from && r.DueAt < to).ToList();
+        return new { types = db.BlockTypes.ToList(), subs = db.BlockSubcategories.ToList(), blocks, events = db.QuickEvents.Where(q => ids.Contains(q.BlockId)).ToList(), reminders };
     }
 
     // Data for the dedicated statistics page (blocks, appointments + timer focus inside the range).
