@@ -10,7 +10,7 @@ if (wv) wv.addEventListener('message', e => {
 const call = (action, data = {}) => new Promise(res => { const id = nextId++; pending.set(id, res); wv.postMessage({ id, action, data }); });
 
 // ---- Settings & i18n ----
-const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, quitOnClose:false, popupOn:true, accent:'auto', rowH:84, alertsOn:true, leadMin:15, repeat:0, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
+const DEF = { theme:'dark', lang:'ar', timeFmt:'12', weekStart:6, blockLen:120, startup:false, quitOnClose:false, popupOn:true, accent:'auto', rowH:84, sound:true, balloon:true, sbSize:10, radius:10, showStats:true, zoom:64,
   islandPos:'center', islandShape:'round', islandWidth:440, islandHandle:true, islandHandleSize:64, islandNotes:true, islandDelay:2, islandShowAfter:1, islandNow:true, islandNext:true, islandTimer:true, islandReminders:true, islandActions:true,
   islands:[{ id:'default', name:'', pos:'center', shape:'round', width:440, handle:true, handleSize:64, delay:2, showAfter:1, now:true, next:true, notes:true, timer:true, reminders:true, btnTimer:true, btnReminder:true, btnFast:true, btnNote:true }] };
 let S = { ...DEF };
@@ -19,28 +19,28 @@ const I18N = {
     settings:'الإعدادات', close:'تم', theme:'المظهر', dark:'داكن', light:'فاتح', lang:'اللغة', timeFmt:'نظام الوقت', h12:'12 ساعة', h24:'24 ساعة',
     weekStart:'بداية الأسبوع', d6:'السبت', d0:'الأحد', d1:'الاثنين', blockLen:'مدة البلوك الافتراضية', startup:'التشغيل مع الويندوز', quitOnClose:'إنهاء البرنامج عند الإغلاق', on:'شغّال', off:'مقفول',
     accent:'لون التمييز', auto:'تلقائي', tpIcon:'الأيقونة', rowH:'ارتفاع الأيام', sbSize:'سُمك شريط التمرير', radius:'استدارة الحواف', sizeS:'صغير', sizeM:'وسط', sizeL:'كبير', showStats:'عرض الإحصائيات',
-    am:'ص', pm:'م', del:'حذف', addEv:'إضافة معاد', clash:'فيه بلوك تاني في المكان ده', clash2:'البلوك بيتداخل مع بلوك تاني',
-    evNew:'معاد جديد', evEdit:'تعديل المعاد', evTitle:'العنوان', evTime:'الوقت', evDur:'المدة', save:'حفظ', cancel:'إلغاء', evOut:'المعاد لازم يفضل جوه البلوك', evClash:'فيه معاد تاني في الوقت ده',
+    am:'ص', pm:'م', del:'حذف', clash:'فيه بلوك تاني في المكان ده', clash2:'البلوك بيتداخل مع بلوك تاني',
+    save:'حفظ', cancel:'إلغاء',
     newType:'نوع جديد', tpNew:'نوع بلوك جديد', tpEdit:'تعديل النوع', tpName:'الاسم', tpColor:'اللون', typeUsed:'النوع ده مستخدم في بلوكس، احذفها الأول', editType:'تعديل',
-    stW:'وقت الأسبوع', stM:'وقت الشهر', stY:'وقت السنة', appts:'المواعيد', ok:'حضرت', missed:'فاتك', skipped:'فاتني', pend:'مستني', total:'الإجمالي' },
+    stW:'وقت الأسبوع', stM:'وقت الشهر', stY:'وقت السنة' },
   en: { today:'Today', prev:'Previous', next:'Next', h:'h', min:'min', vw:'Week', vm:'Month', vy:'Year', vt:'Timer', vr:'Reminders', vn:'Notes', vs:'Statistics', popupOn:'Top popup',
     settings:'Settings', close:'Done', theme:'Theme', dark:'Dark', light:'Light', lang:'Language', timeFmt:'Time format', h12:'12-hour', h24:'24-hour',
     weekStart:'Week starts on', d6:'Saturday', d0:'Sunday', d1:'Monday', blockLen:'Default block length', startup:'Start with Windows', quitOnClose:'Quit completely on close', on:'On', off:'Off',
     accent:'Primary color', auto:'Auto', tpIcon:'Block icon', rowH:'Day row height', sbSize:'Scrollbar thickness', radius:'Corner roundness', sizeS:'Small', sizeM:'Medium', sizeL:'Large', showStats:'Show statistics',
-    am:'AM', pm:'PM', del:'Delete', addEv:'Add appointment', clash:'Another block is already there', clash2:'The block overlaps another block',
-    evNew:'New appointment', evEdit:'Edit appointment', evTitle:'Title', evTime:'Time', evDur:'Duration', save:'Save', cancel:'Cancel', evOut:'The appointment must stay inside the block', evClash:'Another appointment is at that time',
+    am:'AM', pm:'PM', del:'Delete', clash:'Another block is already there', clash2:'The block overlaps another block',
+    save:'Save', cancel:'Cancel',
     newType:'New type', tpNew:'New block type', tpEdit:'Edit type', tpName:'Name', tpColor:'Color', typeUsed:'This type is used by blocks. Delete them first', editType:'Edit',
-    stW:'This week', stM:'This month', stY:'This year', appts:'Appointments', ok:'attended', missed:'missed', skipped:'skipped', pend:'pending', total:'Total' }
+    stW:'This week', stM:'This month', stY:'This year' }
 };
 Object.assign(I18N.ar, { islandWord:'جزيرة', islandNamePh:'اسم الجزيرة (اختياري)', islandSections:'الأقسام', islandButtons:'الأزرار', btnTimerL:'زر التايمر', btnReminderL:'زر التذكير', btnFastL:'زر السريع', btnNoteL:'زر الملاحظة', islandNew:'جزيرة جديدة' });
 Object.assign(I18N.en, { islandWord:'Island', islandNamePh:'Island name (optional)', islandSections:'Sections', islandButtons:'Buttons', btnTimerL:'Timer button', btnReminderL:'Reminder button', btnFastL:'Fast button', btnNoteL:'Note button', islandNew:'New island' });
 const EN_TYPES = { 'دراسة':'Study', 'شغل':'Work', 'رياضة':'Exercise', 'راحة':'Rest' };
-Object.assign(I18N.ar, { alertsOn:'التنبيهات', leadMin:'التنبيه قبل المعاد بـ', repeat:'تكرار تنبيه الفوات', sound:'الصوت', balloon:'إشعار ويندوز كمان', testAlert:'جرّب التنبيه', testY:'الأصفر', testR:'الأحمر',
+Object.assign(I18N.ar, { sound:'الصوت', balloon:'إشعار ويندوز كمان', testAlert:'جرّب التنبيه', noteTitle:'العنوان', editTimer:'تعديل التايمر', editReminder:'تعديل التذكير', timeFuture:'الوقت لازم يكون في المستقبل',
   blkEdit:'تفاصيل البلوك', blkType:'النوع', blkSub:'تصنيف فرعي', subNone:'بدون تصنيف فرعي', tpSubs:'تصنيفات فرعية', addSub:'ضيف', subNamePh:'اسم التصنيف الفرعي…', subSaveFirst:'احفظ النوع الأول وبعدين ضيف التصنيفات الفرعية.', subUsed:'التصنيف الفرعي ده مستخدم في بلوكس، انقلها الأول', blkStatus:'الحالة', blkStart:'من', blkEnd:'إلى', blkNotes:'ملاحظات', stPlanned:'مخطط', stDoing:'شغّال', stDone:'خلص', stCancelled:'اتلغى',
-  undone:'تم التراجع', redone:'تمت الإعادة', timeBad:'النهاية لازم تكون بعد البداية', busy:'مشغول', untitled:'موعد', sBlocks:'البلوكس', sDone:'خلصت', sUpcoming:'الجاي', sNext:'الأقرب', blkWord:'بلوك', apptWord:'موعد', noteIcon:'فيه ملاحظات' });
-Object.assign(I18N.en, { alertsOn:'Alerts', leadMin:'Warn before appointment', repeat:'Repeat missed alert', sound:'Sound', balloon:'Also Windows notification', testAlert:'Test alert', testY:'Yellow', testR:'Red',
+  undone:'تم التراجع', redone:'تمت الإعادة', timeBad:'النهاية لازم تكون بعد البداية', sBlocks:'البلوكس', sDone:'خلصت', sUpcoming:'الجاي', sNext:'الأقرب', blkWord:'بلوك', noteIcon:'فيه ملاحظات' });
+Object.assign(I18N.en, { sound:'Sound', balloon:'Also Windows notification', testAlert:'Test alert', noteTitle:'Title', editTimer:'Edit timer', editReminder:'Edit reminder', timeFuture:'Time must be in the future',
   blkEdit:'Block details', blkType:'Type', blkSub:'Subcategory', subNone:'None', tpSubs:'Subcategories', addSub:'Add', subNamePh:'Subcategory name…', subSaveFirst:'Save the type first, then add subcategories.', subUsed:'This subcategory is used by blocks. Move them first', blkStatus:'Status', blkStart:'From', blkEnd:'To', blkNotes:'Notes', stPlanned:'Planned', stDoing:'In progress', stDone:'Done', stCancelled:'Cancelled',
-  undone:'Undone', redone:'Redone', timeBad:'End must be after start', busy:'Busy', untitled:'Appointment', sBlocks:'Blocks', sDone:'done', sUpcoming:'Upcoming', sNext:'Next', blkWord:'blocks', apptWord:'appts', noteIcon:'Has notes' });
+  undone:'Undone', redone:'Redone', timeBad:'End must be after start', sBlocks:'Blocks', sDone:'done', sUpcoming:'Upcoming', sNext:'Next', blkWord:'blocks', noteIcon:'Has notes' });
 Object.assign(I18N.ar, { previewIsland:'جرّب الجزيرة الآن', cont:'كمّل', sq:'حادة', sizeXL:'كبير جدًا', cData:'البيانات', cIsland:'الجزيرة العلوية', cAlerts:'التنبيهات',
   islandPos:'مكان الظهور', pCenter:'الوسط', pLeft:'الشمال', pRight:'اليمين', islandShape:'الشكل', shRound:'حسب الاستدارة', shPill:'كبسولة', shNotch:'ملتصقة بالحافة',
   islandWidth:'العرض', wS:'صغير', wM:'وسط', wL:'كبير', islandDelay:'تختفي بعد', islandShowAfter:'تظهر بعد', islandNow:'عرض «دلوقتي»', islandNext:'عرض «الجاي»', islandTimer:'عرض التايمر الشغال', islandReminders:'عرض التذكيرات', islandActions:'أزرار تايمر / تذكير', remWord:'تذكير',
@@ -48,7 +48,7 @@ Object.assign(I18N.ar, { previewIsland:'جرّب الجزيرة الآن', cont:
   islandHandle:'مقبض الظهور', islandHandleSize:'حجم المقبض', islandNotes:'ملاحظات الجزيرة', space:'الفضاء',
   dataTitle:'نسخ احتياطي', dataText:'بياناتك محفوظة على الجهاز بس. لو الجهاز اتفرمت أو البرنامج اتمسح هتروح، فخد نسخة احتياطية من وقت للتاني.',
   exportBtn:'تصدير البيانات', importBtn:'استيراد بيانات', openFolder:'فتح مجلد البيانات',
-  importAsk:'الاستيراد هيستبدل كل البيانات الحالية (هتتحفظ نسخة تلقائية قبله). تكمل؟', exported:'تم التصدير', imported:'تم الاستيراد', importBad:'الملف ده مش نسخة صالحة', noNotes:'مفيش ملاحظات', blkDate:'التاريخ', blkLen:'المدة', blkAppts:'المواعيد جوه البلوك', edit:'تعديل' });
+  importAsk:'الاستيراد هيستبدل كل البيانات الحالية (هتتحفظ نسخة تلقائية قبله). تكمل؟', exported:'تم التصدير', imported:'تم الاستيراد', importBad:'الملف ده مش نسخة صالحة', noNotes:'مفيش ملاحظات', blkDate:'التاريخ', blkLen:'المدة', edit:'تعديل' });
 Object.assign(I18N.en, { previewIsland:'Preview island', cont:'Continue', sq:'Sharp', sizeXL:'Extra large', cData:'Data', cIsland:'Top island', cAlerts:'Alerts',
   islandPos:'Appears at', pCenter:'Center', pLeft:'Left', pRight:'Right', islandShape:'Shape', shRound:'Follow roundness', shPill:'Pill', shNotch:'Attached to edge',
   islandWidth:'Width', wS:'Small', wM:'Medium', wL:'Large', islandDelay:'Hides after', islandShowAfter:'Appears after', islandNow:'Show “Now”', islandNext:'Show “Next”', islandTimer:'Show running timer', islandReminders:'Show reminders', islandActions:'Timer / reminder buttons', remWord:'Reminder',
@@ -56,12 +56,12 @@ Object.assign(I18N.en, { previewIsland:'Preview island', cont:'Continue', sq:'Sh
   islandHandle:'Hover handle', islandHandleSize:'Handle size', islandNotes:'Island notes', space:'Space',
   dataTitle:'Backup', dataText:'Your data lives on this device only. If the PC is reset or the app is deleted it is gone, so export a backup from time to time.',
   exportBtn:'Export data', importBtn:'Import data', openFolder:'Open data folder',
-  importAsk:'Import will replace all current data (an automatic backup is saved first). Continue?', exported:'Exported', imported:'Imported', importBad:'This file is not a valid backup', noNotes:'No notes', blkDate:'Date', blkLen:'Length', blkAppts:'Appointments in this block', edit:'Edit' });
+  importAsk:'Import will replace all current data (an automatic backup is saved first). Continue?', exported:'Exported', imported:'Imported', importBad:'This file is not a valid backup', noNotes:'No notes', blkDate:'Date', blkLen:'Length', edit:'Edit' });
 Object.assign(I18N.ar, {
   statsWeekly:'أسبوعي', statsMonthly:'شهري', statsCustom:'مخصص', statsFrom:'من', statsTo:'إلى', statsApply:'تطبيق',
   stDaily:'النشاط اليومي', stByType:'التوزيع حسب النوع', stBySub:'التوزيع حسب التصنيف الفرعي', noSubsData:'مفيش بلوكس بتصنيفات فرعية في الفترة دي', stWeekday:'حسب أيام الأسبوع', stHours:'حسب ساعات اليوم',
   stTotalTime:'إجمالي الوقت المخطط', stDoneTime:'وقت مكتمل', stBlockCount:'عدد البلوكس', stDoneCount:'مكتملة', stFocus:'وقت التركيز',
-  stAppts:'المواعيد', stAttended:'حضرت', stMissed:'فاتت', stSkipped:'فاتتني', stPending:'مستنية', stCompletion:'نسبة الإنجاز',
+  stCompletion:'نسبة الإنجاز',
   stAvgDay:'متوسط اليوم', stBusiest:'أكثر يوم انشغالًا', stStreak:'أيام متتابعة', stNoData:'مفيش بيانات في الفترة دي', stDayDetail:'تفاصيل اليوم',
   stMinutes:'دقيقة', stHoursUnit:'ساعة', stBlocksUnit:'بلوك', stShowDay:'اضغط على العمود لعرض تفاصيل اليوم', stPeak:'أكثر ساعة',
   stRangeWeek:'الأسبوع الحالي', stRangeMonth:'الشهر الحالي', stRangeCustom:'فترة مخصصة', stPlannedVsDone:'مخطط / مكتمل', stOfTotal:'من الإجمالي',
@@ -74,7 +74,7 @@ Object.assign(I18N.en, {
   statsWeekly:'Weekly', statsMonthly:'Monthly', statsCustom:'Custom', statsFrom:'From', statsTo:'To', statsApply:'Apply',
   stDaily:'Daily activity', stByType:'Breakdown by type', stBySub:'Breakdown by subcategory', noSubsData:'No blocks with subcategories in this period', stWeekday:'By weekday', stHours:'By hour of day',
   stTotalTime:'Planned time', stDoneTime:'Done time', stBlockCount:'Blocks', stDoneCount:'Completed', stFocus:'Focus time',
-  stAppts:'Appointments', stAttended:'Attended', stMissed:'Missed', stSkipped:'Skipped', stPending:'Pending', stCompletion:'Completion rate',
+  stCompletion:'Completion rate',
   stAvgDay:'Daily average', stBusiest:'Busiest day', stStreak:'Active streak', stNoData:'No data in this period', stDayDetail:'Day details',
   stMinutes:'min', stHoursUnit:'hours', stBlocksUnit:'blocks', stShowDay:'Click a bar to see that day', stPeak:'Peak hour',
   stRangeWeek:'This week', stRangeMonth:'This month', stRangeCustom:'Custom range', stPlannedVsDone:'Planned / done', stOfTotal:'of total',
@@ -130,7 +130,6 @@ const SET = [
   ['islandPos', [['left','pLeft'],['center','pCenter'],['right','pRight']]], ['islandShape', [['round','shRound'],['pill','shPill'],['notch','shNotch']]], ['islandWidth', [[380,'wS'],[440,'wM'],[520,'wL']]],
   ['islandHandle', [[true,'on'],[false,'off']]], ['islandHandleSize', [[40,'sizeS'],[64,'sizeM'],[96,'sizeL']]], ['islandNotes', [[true,'on'],[false,'off']]],
   ['islandDelay', [[1,''],[2,''],[4,''],[8,'']]], ['islandNow', [[true,'on'],[false,'off']]], ['islandNext', [[true,'on'],[false,'off']]], ['islandTimer', [[true,'on'],[false,'off']]], ['islandActions', [[true,'on'],[false,'off']]],
-  ['alertsOn', [[true,'on'],[false,'off']]], ['leadMin', [[5,''],[10,''],[15,''],[30,'']]], ['repeat', [[0,'off'],[5,''],[10,'']]],
   ['sound', [[true,'on'],[false,'off']]], ['balloon', [[true,'on'],[false,'off']]]
 ];
 
@@ -144,6 +143,7 @@ const snap = m => { const st = HOUR_PX >= 120 ? 5 : SNAP; return Math.round(m / 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const px = m => (m - MIN0) / 60 * HOUR_PX;
 const pad = n => String(n).padStart(2, '0');
+const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
 const hrs = m => (m / 60).toFixed(m % 60 ? 1 : 0);
 function fmt(m){
   if (m >= 1440) m = 1439;
@@ -156,7 +156,7 @@ function toast(k){ const el = $('toast'); el.textContent = t(k); el.classList.ad
 function $(id){ return document.getElementById(id); }
 const loc = () => S.lang === 'ar' ? 'ar-EG' : 'en-US';
 
-let view = 'week', current = new Date(), types = [], subs = [], blocks = [], events = [], reminders = [], tmap = {}, drag = null, R = null;
+let view = 'week', current = new Date(), types = [], subs = [], blocks = [], reminders = [], tmap = {}, drag = null, R = null;
 const overlaps = (date, s, e, ignore) => blocks.some(b => b.id !== ignore && b.date === date && s < b.endMin && e > b.startMin);
 
 // Pending reminders grouped by local calendar day (yyyy-mm-dd), sorted by time.
@@ -318,7 +318,7 @@ async function load(){
   if (view === 'notes') { applyStatic(); return loadNotes(); }
   R = rangeOf();
   const r = await call('getRange', { start: iso(R.fs), end: iso(R.fe) });
-  types = r.types; subs = r.subs || []; blocks = r.blocks; events = r.events; reminders = r.reminders || []; tmap = Object.fromEntries(types.map(x => [x.id, x]));
+  types = r.types; subs = r.subs || []; blocks = r.blocks; reminders = r.reminders || []; tmap = Object.fromEntries(types.map(x => [x.id, x]));
   blocks.forEach(b => tmap[b.typeId] ??= { id: b.typeId, name: '?', color: '#888888' });
   draw();
 }
@@ -335,11 +335,7 @@ function draw(){
 }
 
 function blockHtml(b){
-  const tp = tmap[b.typeId], st = b.status || 'Planned', es = events.filter(x => x.blockId === b.id).sort((a, c) => a.timeMin - c.timeMin);
-  const evs = es.map(x => `<i class="ev ${x.status}" data-ev="${x.id}" style="left:${(x.timeMin-b.startMin)/60*HOUR_PX}px;width:${Math.max(x.durationMin/60*HOUR_PX,12)}px"></i>`).join('');
-  const evWord = s => t({ Confirmed: 'ok', Missed: 'missed', Skipped: 'skipped' }[s] || 'pend');
-  const labels = es.map((x, i) => { const nx = es[i + 1], raw = nx ? Math.max((nx.timeMin - x.timeMin) / 60 * HOUR_PX - 4, 24) : 190, w = Math.max(Math.min(raw, (b.endMin - x.timeMin) / 60 * HOUR_PX - 4), 24), name = esc(x.title || t('untitled'));
-    return `<div class="evl ${x.status}" data-ev="${x.id}" data-b="${b.id}" data-tip="${esc(`${x.title || t('untitled')}\n${fmt(x.timeMin)} - ${fmt(x.timeMin + x.durationMin)} · ${evWord(x.status)}`)}" style="left:${px(x.timeMin)}px;max-width:${w}px;min-width:${Math.min(Math.max(x.durationMin/60*HOUR_PX,12), w)}px">${name} · ${fmt(x.timeMin)}–${fmt(x.timeMin + x.durationMin)}</div>`; }).join('');
+  const tp = tmap[b.typeId], st = b.status || 'Planned';
   const icon = { Doing: ic('play'), Done: ic('check'), Cancelled: ic('x') }[st] || '';
   // Quick-info box (same #chartTip as Month/Year) only when the block is too narrow to read its text.
   const widthPx = (b.endMin - b.startMin) / 60 * HOUR_PX;
@@ -347,14 +343,13 @@ function blockHtml(b){
   if (widthPx < 170) {
     const lines = [blkLabel(b), new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)),
       `${fmt(b.startMin)} – ${fmt(b.endMin)} · ${hrs(b.endMin - b.startMin)} ${t('h')}`, t('st' + st)];
-    es.forEach(x => lines.push(`• ${x.title || t('untitled')} · ${fmt(x.timeMin)} – ${fmt(x.timeMin + x.durationMin)} · ${evWord(x.status)}`));
     if (b.notes) { const d = document.createElement('div'); d.innerHTML = noteToHtml(b.notes); const snip = d.textContent.replace(/\s+/g, ' ').trim();
       if (snip) lines.push(snip.length > 90 ? snip.slice(0, 90) + '…' : snip); }
     blkTip = ` data-tip="${esc(lines.join('\n'))}"`;
   }
-  return labels + `<div class="block ${st}" data-id="${b.id}"${blkTip} style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${widthPx}px;background:var(--block-color)">
-    <i class="h l" data-h="l"></i><span class="n">${icon}<span class="block-type-icon">${ic(tp.icon || 'calendar-clock')}</span>${blkLabel(b)}${b.notes ? ` <span class="note" title="${t('noteIcon')}">${ic('sticky-note')}</span>` : ''}</span><small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small>${evs}<i class="h r" data-h="r"></i>
-    <button class="add" title="${t('addEv')}">${ic('plus')}</button><button class="del" title="${t('del')}">${ic('x')}</button><button class="done" title="${t('stDone')}">${ic('check')}</button></div>`;
+  return `<div class="block ${st}" data-id="${b.id}"${blkTip} style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${widthPx}px;background:var(--block-color)">
+    <i class="h l" data-h="l"></i><span class="n">${icon}<span class="block-type-icon">${ic(tp.icon || 'calendar-clock')}</span>${blkLabel(b)}${b.notes ? ` <span class="note" title="${t('noteIcon')}">${ic('sticky-note')}</span>` : ''}</span><small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small><i class="h r" data-h="r"></i>
+    <button class="del" title="${t('del')}">${ic('x')}</button><button class="done" title="${t('stDone')}">${ic('check')}</button></div>`;
 }
 
 function drawWeek(){
@@ -375,21 +370,13 @@ function drawWeek(){
 // Accurate per-day totals: cancelled blocks are listed but never added to planned/done time.
 function aggregate(){
   const by = {};
-  const ensure = d => by[d] ??= { total: 0, doneMin: 0, types: {}, blocks: 0, doneBlocks: 0, cancelled: 0,
-    missed: 0, appts: { Confirmed: 0, Missed: 0, Skipped: 0, Pending: 0 } };
+  const ensure = d => by[d] ??= { total: 0, doneMin: 0, types: {}, blocks: 0, doneBlocks: 0, cancelled: 0 };
   blocks.forEach(b => {
     const a = ensure(b.date);
     if (b.status === 'Cancelled') { a.cancelled++; return; }
     const m = b.endMin - b.startMin;
     a.total += m; a.blocks++; a.types[b.typeId] = (a.types[b.typeId] || 0) + m;
     if (b.status === 'Done') { a.doneMin += m; a.doneBlocks++; }
-  });
-  const bm = Object.fromEntries(blocks.map(b => [b.id, b]));
-  events.forEach(ev => {
-    const b = bm[ev.blockId]; if (!b || b.status === 'Cancelled') return;
-    const a = ensure(b.date), k = ev.status === 'Warned' ? 'Pending' : ev.status;
-    if (a.appts[k] != null) a.appts[k]++;
-    if (ev.status === 'Missed') a.missed++;
   });
   return by;
 }
@@ -401,7 +388,6 @@ function monthTip(a, rems = []){
     Object.entries(a.types).sort((x, y) => y[1] - x[1]).forEach(([id, m]) => lines.push('• ' + tname(tmap[id]) + ': ' + hrs(m) + ' ' + t('h')));
     if (a.blocks) lines.push(t('stBlockCount') + ': ' + a.blocks + ' · ' + t('stDoneCount') + ': ' + a.doneBlocks);
     if (a.cancelled) lines.push(t('stCancelled') + ': ' + a.cancelled);
-    if (a.missed) lines.push(t('stMissed') + ': ' + a.missed);
   }
   rems.forEach(r => lines.push('⏰ ' + fmt(remMin(r)) + ' · ' + remText(r)));
   return lines.length ? esc(lines.join('\n')) : '';
@@ -410,8 +396,8 @@ function monthTip(a, rems = []){
 function drawMonth(){
   const wd = new Intl.DateTimeFormat(loc(), { weekday: 'short' }), by = aggregate(), rb = remindersByDay(), todayIso = iso(new Date());
   const dayOfMonth = k => { const d = parseIso(k); return d.getMonth() === R.s.getMonth(); };
-  let max = 1, sum = 0, sumDone = 0, sumBlocks = 0, sumDoneB = 0, sumMiss = 0, typeSum = {};
-  for (const [k, a] of Object.entries(by)) if (dayOfMonth(k)) { max = Math.max(max, a.total); sum += a.total; sumDone += a.doneMin; sumBlocks += a.blocks; sumDoneB += a.doneBlocks; sumMiss += a.missed; Object.entries(a.types).forEach(([id, m]) => typeSum[id] = (typeSum[id] || 0) + m); }
+  let max = 1, sum = 0, sumDone = 0, sumBlocks = 0, sumDoneB = 0, typeSum = {};
+  for (const [k, a] of Object.entries(by)) if (dayOfMonth(k)) { max = Math.max(max, a.total); sum += a.total; sumDone += a.doneMin; sumBlocks += a.blocks; sumDoneB += a.doneBlocks; Object.entries(a.types).forEach(([id, m]) => typeSum[id] = (typeSum[id] || 0) + m); }
   let cells = '';
   for (let i = 0; i < 42; i++){
     const d = addDays(R.fs, i), key = iso(d), a = by[key], rems = rb[key] || [], im = d.getMonth() === R.s.getMonth();
@@ -421,14 +407,14 @@ function drawMonth(){
     cells += `<div class="mday ${im ? '' : 'out'} ${key === todayIso ? 'today' : ''} ${a ? 'has' : ''}" data-date="${key}" data-tip="${monthTip(a, rems)}" style="--load:${load}%">
       <div class="mday-h"><b>${d.getDate()}</b><span class="mday-ics">${remIc}${a && a.cancelled ? `<i class="mcancel" title="${t('stCancelled')}"></i>` : ''}</span></div>
       <div class="mbar">${segs}</div>
-      <div class="mday-meta"><em>${a ? hrs(a.total) + ' ' + t('h') : ''}</em>${a ? `<small>${a.blocks} ${t('stBlocksUnit')} · ${a.doneBlocks} ${t('stDoneCount')}</small>` : ''}${a && a.missed ? '<s class="miss" title="' + t('stMissed') + '"></s>' : ''}</div>
+      <div class="mday-meta"><em>${a ? hrs(a.total) + ' ' + t('h') : ''}</em>${a ? `<small>${a.blocks} ${t('stBlocksUnit')} · ${a.doneBlocks} ${t('stDoneCount')}</small>` : ''}</div>
     </div>`;
   }
   const legend = types.filter(x => typeSum[x.id]).map(x => `<span class="lg"><i style="background:${x.color}"></i>${tname(x)} <b>${hrs(typeSum[x.id])} ${t('h')}</b></span>`).join('');
   const summary = `<div class="mstats">
     <div class="mstat"><span>${t('stTotalTime')}</span><b>${hrs(sum)} ${t('h')}</b><em>${t('stDoneTime')}: ${hrs(sumDone)} ${t('h')}</em></div>
     <div class="mstat"><span>${t('stBlockCount')}</span><b>${sumBlocks}</b><em>${sumDoneB} ${t('stDoneCount')}</em></div>
-    <div class="mstat"><span>${t('stCompletion')}</span><b>${sumBlocks ? Math.round(sumDoneB / sumBlocks * 100) : 0}%</b><em>${sumMiss ? sumMiss + ' ' + t('stMissed') : '—'}</em></div>
+    <div class="mstat"><span>${t('stCompletion')}</span><b>${sumBlocks ? Math.round(sumDoneB / sumBlocks * 100) : 0}%</b><em>${sumDoneB} / ${sumBlocks}</em></div>
   </div>${legend ? `<div class="mlegend">${legend}</div>` : ''}`;
   $('cal').innerHTML = summary + `<div class="mgrid">${[...Array(7)].map((_, i) => `<div class="mh">${wd.format(addDays(R.fs, i))}</div>`).join('')}${cells}</div>`;
 }
@@ -448,30 +434,24 @@ function drawYear(){
   $('cal').innerHTML = html + '</div>';
 }
 
-function extraCards(bs, es){
-  const now = new Date(), nd = iso(now), nm = now.getHours() * 60 + now.getMinutes(), bm = Object.fromEntries(bs.map(b => [b.id, b]));
+function extraCards(bs){
+  const now = new Date(), nd = iso(now), nm = now.getHours() * 60 + now.getMinutes();
   const later = (d, m) => d > nd || (d === nd && m > nm), open = b => b.status !== 'Done' && b.status !== 'Cancelled';
   const upB = bs.filter(b => open(b) && later(b.date, b.startMin));
-  const upE = es.filter(e => (e.status === 'Pending' || e.status === 'Warned') && bm[e.blockId] && later(bm[e.blockId].date, e.timeMin));
-  const cand = [...upB.map(b => ({ d: b.date, m: b.startMin, n: blkLabel(b) })), ...upE.map(e => ({ d: bm[e.blockId].date, m: e.timeMin, n: esc(e.title || t('untitled')) }))]
-    .sort((a, c) => a.d.localeCompare(c.d) || a.m - c.m);
-  const nx = cand[0], lbl = nx ? `${nx.n} · ${new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short' }).format(parseIso(nx.d))} ${fmt(nx.m)}` : '';
+  const nx = upB.slice().sort((a, c) => a.date.localeCompare(c.date) || a.startMin - c.startMin)[0];
+  const lbl = nx ? `${blkLabel(nx)} · ${new Intl.DateTimeFormat(loc(), { day: 'numeric', month: 'short' }).format(parseIso(nx.date))} ${fmt(nx.startMin)}` : '';
   return `<div class="sc"><span>${t('sBlocks')}</span><b>${bs.length}</b><em>${bs.filter(b => b.status === 'Done').length} ${t('sDone')}</em></div>`
-    + (nx ? `<div class="sc up"><span>${t('sUpcoming')}</span><b>${upB.length} ${t('blkWord')} · ${upE.length} ${t('apptWord')}</b><em>${t('sNext')}: ${lbl}</em></div>` : '');
+    + (nx ? `<div class="sc up"><span>${t('sUpcoming')}</span><b>${upB.length} ${t('blkWord')}</b><em>${t('sNext')}: ${lbl}</em></div>` : '');
 }
 
 function drawStats(){
   const lo = iso(R.s), hi = iso(R.e), bs = blocks.filter(b => b.date >= lo && b.date <= hi && b.status !== 'Cancelled'), sum = {}; let total = 0;
   bs.forEach(b => { const m = b.endMin - b.startMin; sum[b.typeId] = (sum[b.typeId] || 0) + m; total += m; });
-  const ids = new Set(bs.map(b => b.id)), es = events.filter(e => ids.has(e.blockId));
-  const cnt = ss => es.filter(e => ss.includes(e.status)).length;
-  $('stats').innerHTML = `<div class="sc big"><span>${t({ week:'stW', month:'stM', year:'stY' }[view])}</span><b>${hrs(total)} ${t('h')}</b><em>${bs.filter(b => b.status === 'Done').length} / ${bs.length} ${t('stDoneCount')}</em></div>` + extraCards(bs, es)
+  $('stats').innerHTML = `<div class="sc big"><span>${t({ week:'stW', month:'stM', year:'stY' }[view])}</span><b>${hrs(total)} ${t('h')}</b><em>${bs.filter(b => b.status === 'Done').length} / ${bs.length} ${t('stDoneCount')}</em></div>` + extraCards(bs)
     + types.map(x => { const m = sum[x.id] || 0;
       const subLines = subsOf(x.id).map(s => { const sm = bs.filter(b => b.subId === s.id).reduce((a, b) => a + b.endMin - b.startMin, 0);
         return sm ? `<div class="subline"><span>${esc(s.name)}</span><b>${hrs(sm)} ${t('h')}</b></div>` : ''; }).join('');
-      return `<div class="sc" style="--stat-fill:${x.color}"><span>${ic(x.icon || 'calendar-clock')} ${tname(x)}</span><b>${hrs(m)} ${t('h')}</b><div class="bar"><u style="width:${total ? m/total*100 : 0}%;background:${x.color}"></u></div>${subLines}</div>`; }).join('')
-    + `<div class="sc"><span>${t('appts')}</span><div class="cnts">${[[['Confirmed'],'Confirmed','ok'],[['Missed'],'Missed','missed'],[['Skipped'],'Skipped','skipped'],[['Pending','Warned'],'Pending','pend']]
-      .map(([ss, c, k]) => `<em><i class="dot ${c}"></i>${cnt(ss)} ${t(k)}</em>`).join('')}</div></div>`;
+      return `<div class="sc" style="--stat-fill:${x.color}"><span>${ic(x.icon || 'calendar-clock')} ${tname(x)}</span><b>${hrs(m)} ${t('h')}</b><div class="bar"><u style="width:${total ? m/total*100 : 0}%;background:${x.color}"></u></div>${subLines}</div>`; }).join('');
 }
 
 // ---- Views & navigation ----
@@ -584,7 +564,7 @@ grid.addEventListener('drop', async e => {
 
 // ---- Move / resize ----
 grid.addEventListener('pointerdown', e => {
-  const el = e.target.closest('.block'); if (!el || e.target.closest('.del,.add,.done,.ev') || e.button !== 0) return;
+  const el = e.target.closest('.block'); if (!el || e.target.closest('.del,.done') || e.button !== 0) return;
   const b = blocks.find(x => x.id === +el.dataset.id);
   drag = { el, b, o: { ...b }, x0: e.clientX, y0: e.clientY, moved: false, before: snapshot(b.id), mode: e.target.dataset.h || 'm' };
   el.classList.add('drag'); el.setPointerCapture(e.pointerId);
@@ -593,7 +573,7 @@ window.addEventListener('pointermove', e => {
   if (!drag) return;
   if (!drag.moved) {
     if (Math.abs(e.clientX - drag.x0) < 4 && Math.abs(e.clientY - drag.y0) < 4) return;
-    drag.moved = true; document.querySelectorAll(`.evl[data-b="${drag.b.id}"]`).forEach(l => l.style.visibility = 'hidden');
+    drag.moved = true;
   }
   const { b, o, mode } = drag, dm = snap((e.clientX - drag.x0) / HOUR_PX * 60);
   if (mode === 'l') b.startMin = clamp(o.startMin + dm, MIN0, o.endMin - MIN_LEN);
@@ -612,58 +592,30 @@ window.addEventListener('pointerup', async () => {
   if (!drag) return;
   const { b, o, mode, moved, before } = drag; drag = null;
   if (!moved) { draw(); if (mode === 'm') openBlk(b); return; }
-  const evOut = mode !== 'm' && events.some(x => x.blockId === b.id && (x.timeMin < b.startMin || x.timeMin + x.durationMin > b.endMin));
-  if (evOut || overlaps(b.date, b.startMin, b.endMin, b.id)) { Object.assign(b, o); toast(evOut ? 'evOut' : 'clash2'); draw(); return; }
+  if (overlaps(b.date, b.startMin, b.endMin, b.id)) { Object.assign(b, o); toast('clash2'); draw(); return; }
   if (b.date === o.date && b.startMin === o.startMin && b.endMin === o.endMin) { draw(); return; }
   await call('updateBlock', { id: b.id, date: b.date, startMin: b.startMin, endMin: b.endMin });
   await load(); record(b.id, before, snapshot(b.id));
 });
 
-// ---- Delete block / appointment dialog ----
+// ---- Delete / complete block ----
 grid.addEventListener('click', async e => {
   if (e.target.closest('.rmk')) { view = 'reminders'; return load(); }
-  const lb = e.target.closest('.evl');
-  if (lb) { const ev = events.find(x => x.id === +lb.dataset.ev); return openEv(ev, blocks.find(x => x.id === ev.blockId)); }
   const blk = e.target.closest('.block'); if (!blk) return;
-  const b = blocks.find(x => x.id === +blk.dataset.id);
-  if (e.target.classList.contains('done')) { if (b.status === 'Done') return; const before = snapshot(b.id); await call('updateBlock', { id: b.id, date: b.date, startMin: b.startMin, endMin: b.endMin, status: 'Done' }); await load(); record(b.id, before, snapshot(b.id)); }
-  else if (e.target.classList.contains('del')) { if (!await askDel()) return; const before = snapshot(b.id); await call('deleteBlock', { id: b.id }); record(b.id, before, null); load(); }
-  else if (e.target.classList.contains('add')) openEv(null, b);
-  else if (e.target.classList.contains('ev')) openEv(events.find(x => x.id === +e.target.dataset.ev), b);
+  const b = blocks.find(x => x.id === +blk.dataset.id); if (!b) return;
+  if (e.target.closest('.done')) { if (b.status === 'Done') return; const before = snapshot(b.id); await call('updateBlock', { id: b.id, date: b.date, startMin: b.startMin, endMin: b.endMin, status: 'Done' }); await load(); record(b.id, before, snapshot(b.id)); }
+  else if (e.target.closest('.del')) { if (!await askDel()) return; const before = snapshot(b.id); await call('deleteBlock', { id: b.id }); record(b.id, before, null); load(); }
 });
-let evCtx = null;
-const hhmm = m => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
-function openEv(ev, b){
-  evCtx = { ev, b }; $('evH').textContent = t(ev ? 'evEdit' : 'evNew'); $('evTitle').value = ev ? ev.title : '';
-  $('evTime').value = hhmm(ev ? ev.timeMin : clamp(snap((b.startMin + b.endMin) / 2 - 8), b.startMin, b.endMin - 15));
-  $('evDur').innerHTML = [10, 15, 20, 30].map(m => `<option value="${m}">${m} ${t('min')}</option>`).join('');
-  $('evDur').value = ev ? ev.durationMin : 15; $('evDel').style.display = ev ? '' : 'none';
-  const busy = events.filter(x => x !== ev && blocks.find(k => k.id === x.blockId && k.date === b.date)).sort((a, c) => a.timeMin - c.timeMin);
-  $('evBusy').textContent = busy.length ? `${t('busy')}: ` + busy.map(x => `${fmt(x.timeMin)}–${fmt(x.timeMin + x.durationMin)}`).join(' ، ') : '';
-  $('evDlg').showModal();
-}
-$('evCancel').onclick = () => $('evDlg').close();
-$('evDel').onclick = async () => { if (!await askDel()) return; const bid = evCtx.b.id, before = snapshot(bid); await call('deleteEvent', { id: evCtx.ev.id }); $('evDlg').close(); await load(); record(bid, before, snapshot(bid)); };
-$('evSave').onclick = async () => {
-  const { ev, b } = evCtx, [hh, mm] = $('evTime').value.split(':').map(Number), tm = hh * 60 + mm, dur = +$('evDur').value;
-  if (isNaN(tm) || tm < b.startMin || tm + dur > b.endMin) return toast('evOut');
-  const sameDay = x => { const bb = blocks.find(k => k.id === x.blockId); return bb && bb.date === b.date; };
-  if (events.some(x => x.id !== (ev ? ev.id : 0) && sameDay(x) && tm < x.timeMin + x.durationMin && tm + dur > x.timeMin)) return toast('evClash');
-  const before = snapshot(b.id);
-  const r = await call('saveEvent', { id: ev ? ev.id : 0, blockId: b.id, timeMin: tm, durationMin: dur, title: $('evTitle').value.trim() });
-  if (!r) return toast('evClash');
-  $('evDlg').close(); await load(); record(b.id, before, snapshot(b.id));
-};
 
 // ---- Settings dialog ----
 const CATS = [['general', 'settings', 'عام', 'General', ['lang','timeFmt','weekStart','startup','quitOnClose']], ['look', 'palette', 'المظهر', 'Appearance', ['theme','accent','rowH','radius','sbSize','showStats']],
-  ['blocks', 'calendar-clock', 'البلوكس', 'Blocks', ['blockLen']], ['alerts', 'bell', 'التنبيهات', 'Alerts', ['alertsOn','leadMin','repeat','sound','balloon']],
+  ['blocks', 'calendar-clock', 'البلوكس', 'Blocks', ['blockLen']], ['alerts', 'bell', 'التنبيهات', 'Alerts', ['sound','balloon']],
   ['island', 'sparkles', 'الجزيرة العلوية', 'Top island', ['popupOn']],
   ['data', 'database', 'البيانات', 'Data', []]];
 let cat = 'general';
 const catScroll = {};
 let drawnCat = null;
-const setLabel = (k, v, l) => k === 'blockLen' ? `${v / 60} ${t('h')}` : ((k === 'leadMin' || k === 'repeat') && v ? `${v} ${t('min')}` : k === 'islandDelay' ? `${v} ${t('sec')}` : (T()[l] ?? l));
+const setLabel = (k, v, l) => k === 'blockLen' ? `${v / 60} ${t('h')}` : k === 'islandDelay' ? `${v} ${t('sec')}` : (T()[l] ?? l);
 function islandsHtml(){
   const onoff = [[true, t('on')], [false, t('off')]];
   const seg = (p, k, opts) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-island="${p.id}" data-k="${k}" data-v="${v}" class="${String(p[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
@@ -694,7 +646,7 @@ function drawSettings(){
     const on = String(S[k]) === String(v) ? 'on' : '';
     if (k === 'accent' && v !== 'auto') return `<button data-k="${k}" data-v="${v}" class="sw ${on}" style="background:${v}"></button>`;
     return `<button data-k="${k}" data-v="${v}" class="${on}">${setLabel(k, v, l)}</button>`; }).join('')}</div></div>`).join('');
-  const tests = cat !== 'alerts' ? '' : `<div class="srow"><label>${t('testAlert')}</label><div class="seg">${[['Warned', t('testY'), '#F2C94C'], ['Missed', t('testR'), '#E5484D'], ['Done', ar ? 'الأخضر' : 'Green', '#30A46C'], ['Fast', ar ? 'لون التمييز' : 'Primary', 'var(--accent)']].map(([k, n, c]) => `<button data-test="${k}"><i class="dot" style="background:${c}"></i>${n}</button>`).join('')}</div></div>
+  const tests = cat !== 'alerts' ? '' : `<div class="srow"><label>${t('testAlert')}</label><div class="seg">${[['Done', ar ? 'الأخضر' : 'Green', '#30A46C'], ['Fast', ar ? 'لون التمييز' : 'Primary', 'var(--accent)']].map(([k, n, c]) => `<button data-test="${k}"><i class="dot" style="background:${c}"></i>${n}</button>`).join('')}</div></div>
     <div class="srow"><label>${t('alarmTest')}</label><div class="seg"><button data-test="TimerAlarm"><i class="dot" style="background:var(--accent)"></i>${t('timerAlarm')}</button><button data-test="ReminderAlarm"><i class="dot" style="background:#E8AD43"></i>${t('reminderAlarm')}</button></div><p class="sub">${t('alarmHint')}</p></div>`;
   const island = cat !== 'island' ? '' : `<p class="hint">${t('islandHint')}</p>${islandsHtml()}`;
   const data = cat !== 'data' ? '' : `<div class="sdata"><h3>${t('dataTitle')}</h3><p>${t('dataText')}</p>
@@ -740,9 +692,9 @@ async function dataAction(a){
   drawSettings(); await load(); loadTime(); toast('imported');
 }
 
-// ---- Undo / redo (blocks + their appointments) ----
+// ---- Undo / redo (blocks) ----
 const undoS = [], redoS = [];
-function snapshot(id){ const b = blocks.find(x => x.id === id); return b ? { block: { ...b }, events: events.filter(e => e.blockId === id).map(e => ({ ...e })) } : null; }
+function snapshot(id){ const b = blocks.find(x => x.id === id); return b ? { block: { ...b } } : null; }
 function record(id, before, after){ if (JSON.stringify(before) === JSON.stringify(after)) return; undoS.push({ id, before, after }); if (undoS.length > 100) undoS.shift(); redoS.length = 0; }
 async function applyState(id, st){
   await call('setBlockState', { id, state: st });
@@ -761,12 +713,11 @@ window.addEventListener('keydown', e => {
 let blkCtx = null, blkRte = null;
 const toMin = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
 function showBlkView(b){
-  const tp = tmap[b.typeId], st = b.status || 'Planned', es = events.filter(x => x.blockId === b.id).sort((a, c) => a.timeMin - c.timeMin);
+  const tp = tmap[b.typeId], st = b.status || 'Planned';
   const notes = noteToHtml(b.notes), cell = (k, v) => `<div class="bv-cell"><small>${t(k)}</small><b>${v}</b></div>`;
   const pill = { Doing: 'Running', Done: 'Done' }[st] || '';
   $('blkView').innerHTML = `<div class="bv-type"><div class="bv-dot" style="background:${tp.color}">${ic(tp.icon || 'calendar-clock')}</div><div><div class="bv-name">${blkLabel(b)}</div><span class="pill ${pill}">${t('st' + st)}</span></div></div>`
     + `<div class="bv-meta">${cell('blkDate', new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)))}${cell('blkLen', `${hrs(b.endMin - b.startMin)} ${t('h')}`)}${cell('blkStart', fmt(b.startMin))}${cell('blkEnd', fmt(b.endMin))}</div>`
-    + (es.length ? `<h4>${t('blkAppts')}</h4><div class="bv-evs">${es.map(x => `<div class="bv-ev"><i class="dot ${x.status}"></i>${esc(x.title || t('untitled'))} · ${fmt(x.timeMin)} – ${fmt(x.timeMin + x.durationMin)}</div>`).join('')}</div>` : '')
     + `<h4>${t('blkNotes')}</h4><div class="notes${notes ? '' : ' empty'}" dir="auto">${notes || t('noNotes')}</div>`;
 }
 function setBlkMode(edit){
@@ -799,7 +750,6 @@ $('blkSave').onclick = async () => {
   const e = $('blkEnd').value === hhmm(Math.min(b.endMin, 1439)) ? b.endMin : toMin($('blkEnd').value);
   if (isNaN(s) || isNaN(e) || e - s < MIN_LEN) return toast('timeBad');
   if (overlaps(b.date, s, e, b.id)) return toast('clash2');
-  if (e - s !== b.endMin - b.startMin && events.some(x => x.blockId === b.id && (x.timeMin < s || x.timeMin + x.durationMin > e))) return toast('evOut');
   const before = snapshot(b.id);
   await call('updateBlock', { id: b.id, date: b.date, startMin: s, endMin: e, typeId: +$('blkType').value, subId: +$('blkSub').value, status: $('blkStatus').value, notes: blkRte.get() });
   await load(); record(b.id, before, snapshot(b.id));
@@ -816,7 +766,7 @@ async function init(){
 // ---- Drag empty space to pan the timeline ----
 let pan = null;
 $('scroll').addEventListener('pointerdown', e => {
-  if (view !== 'week' || e.button !== 0 || e.target.closest('.block,.evl,.rmk,button') || e.offsetX >= e.target.clientWidth && e.target.id === 'scroll') return;
+  if (view !== 'week' || e.button !== 0 || e.target.closest('.block,.rmk,button') || e.offsetX >= e.target.clientWidth && e.target.id === 'scroll') return;
   pan = { x: e.clientX, y: e.clientY, l: sc().scrollLeft, t: sc().scrollTop }; sc().classList.add('pan'); e.preventDefault();
 });
 window.addEventListener('pointermove', e => { if (pan) { sc().scrollLeft = pan.l - (e.clientX - pan.x); sc().scrollTop = pan.t - (e.clientY - pan.y); } });

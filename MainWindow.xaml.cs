@@ -21,8 +21,7 @@ public partial class MainWindow : Window
         InitializeComponent(); AppDb.Init(); SetupTray();
         try { using var s = Application.GetResourceStream(new Uri("pack://application:,,,/calendar.ico"))?.Stream; if (s != null) Icon = System.Windows.Media.Imaging.BitmapFrame.Create(s); } catch { }
         Alerts.Balloon = (title, text) => { if (AppSettings.Get("balloon", true)) tray.ShowBalloonTip(6000, title, text, System.Windows.Forms.ToolTipIcon.Warning); };
-        Alerts.Resolve = (id, status) => { using var db = new AppDb(); var q = db.QuickEvents.Find(id); if (q != null) { q.Status = status; db.SaveChanges(); if (status == "Confirmed") Toasts.Show(AppSettings.Lang() == "ar" ? "برافو، حضرت المعاد" : "Nice, appointment attended", q.Title, seconds: 5); } Push(); };
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         timer.Tick += (_, _) => Tick(); timer.Start();
         Island = new TopPopup();
         TimeService.Changed += () => Web.CoreWebView2?.PostWebMessageAsJson("{\"push\":\"time\"}");
@@ -133,23 +132,61 @@ public partial class MainWindow : Window
     }
     void Push() => Web.CoreWebView2?.PostWebMessageAsJson("{\"push\":\"reload\"}");
 
-    // Pending -> (15 min before) Warned -> (time passed) Missed -> Confirmed | Skipped.
-    // Also runs at startup, so events that passed while the app/PC was off turn red.
+    // Block automation: a Planned block becomes Doing when its time starts. When a Doing
+    // block reaches its end time, ask whether to extend it, keep it as finished, or cancel it.
     void Tick()
     {
-        if (!AppSettings.Get("alertsOn", true)) return;
-        int lead = AppSettings.Get("leadMin", 15), rep = AppSettings.Get("repeat", 0); bool sound = AppSettings.Get("sound", true);
-        using var db = new AppDb(); var now = DateTime.Now; var lang = AppSettings.Lang(); bool changed = false;
-        var rows = (from q in db.QuickEvents join b in db.Blocks on q.BlockId equals b.Id
-                    where b.Status != "Cancelled" && (q.Status == "Pending" || q.Status == "Warned" || q.Status == "Missed")
-                    select new { q, b.Date }).ToList();
-        foreach (var r in rows)
-        {
-            var due = DateTime.ParseExact(r.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddMinutes(r.q.TimeMin);
-            if (now >= due) { if (r.q.Status != "Missed") { r.q.Status = "Missed"; changed = true; } Alerts.Show(r.q, "Missed", lang, sound, rep); }
-            else if (now >= due.AddMinutes(-lead)) { if (r.q.Status == "Pending") { r.q.Status = "Warned"; changed = true; } Alerts.Show(r.q, "Warned", lang, sound, rep); }
-        }
-        if (changed) { db.SaveChanges(); Push(); }
+        using var db = new AppDb();
+        var now = DateTime.Now;
+        var today = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        int nm = now.Hour * 60 + now.Minute;
+        var starting = db.Blocks.Where(b => b.Date == today && b.Status == "Planned" && b.StartMin <= nm && b.EndMin > nm).ToList();
+        bool changed = false;
+        foreach (var b in starting) { b.Status = "Doing"; changed = true; }
+        if (changed) db.SaveChanges();
+
+        // Include yesterday so a block ending at 24:00 still prompts just after midnight.
+        var since = now.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var ended = db.Blocks.AsNoTracking().Where(b => b.Date.CompareTo(since) >= 0 && b.Status == "Doing")
+            .ToList().Where(b => DateTime.ParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddMinutes(b.EndMin) <= now)
+            .OrderBy(b => b.Date).ThenBy(b => b.EndMin).ToList();
+        if (changed) Push();
+        foreach (var b in ended) AskBlockEnd(b);
+    }
+
+    void AskBlockEnd(Block b)
+    {
+        if (Alerts.IsBlockPromptOpen(b.Id)) return;
+        bool ar = AppSettings.Lang() == "ar";
+        using var db = new AppDb();
+        var tp = db.BlockTypes.Find(b.TypeId);
+        var sub = b.SubId == 0 ? null : db.BlockSubcategories.Find(b.SubId)?.Name;
+        string title = tp == null ? (ar ? "بلوك" : "Block") : Ui.TypeName(tp.Name) + (string.IsNullOrWhiteSpace(sub) ? "" : " · " + sub);
+        var ci = CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US");
+        var tf = AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm" : "t";
+        string When(int m) => DateTime.Today.AddMinutes(m).ToString(tf, ci);
+        string detail = $"{When(b.StartMin)} – {When(b.EndMin)}";
+        int nowMin = DateTime.Now.Hour * 60 + DateTime.Now.Minute;
+        int maxExtend = Math.Max(0, 1440 - Math.Max(b.EndMin, nowMin));
+        int id = b.Id;
+        Alerts.AskBlockEnd(id, title, detail, maxExtend, ar,
+            extend: min =>
+            {
+                using var d = new AppDb(); var blk = d.Blocks.Find(id); if (blk == null) return;
+                int from = Math.Max(blk.EndMin, DateTime.Now.Hour * 60 + DateTime.Now.Minute);
+                blk.EndMin = Math.Min(1440, from + min);
+                blk.Status = "Doing"; d.SaveChanges(); Push();
+            },
+            keep: () =>
+            {
+                using var d = new AppDb(); var blk = d.Blocks.Find(id); if (blk == null) return;
+                blk.Status = "Done"; d.SaveChanges(); Push();
+            },
+            cancel: () =>
+            {
+                using var d = new AppDb(); var blk = d.Blocks.Find(id); if (blk == null) return;
+                blk.Status = "Cancelled"; d.SaveChanges(); Push();
+            });
     }
 
     // JS -> C#:  { id, action, data }   C# -> JS:  { id, result }  or  { push }
@@ -172,8 +209,6 @@ public partial class MainWindow : Window
             "addBlock" => AddBlock(data),
             "updateBlock" => UpdateBlock(data),
             "deleteBlock" => DeleteBlock(data.GetProperty("id").GetInt32()),
-            "saveEvent" => SaveEvent(data),
-            "deleteEvent" => DeleteEvent(data.GetProperty("id").GetInt32()),
             "getSettings" => AppSettings.Load(),
             "getTime" => TimeService.Snapshot(),
             "getNotes" => NotesService.Snapshot(data.TryGetProperty("query", out var nq) ? nq.GetString() : null),
@@ -189,7 +224,9 @@ public partial class MainWindow : Window
             "timerResume" => Done(() => TimeService.Act(data.GetProperty("id").GetInt32(), "Resume")),
             "timerStop" => Done(() => TimeService.Act(data.GetProperty("id").GetInt32(), "Stop")),
             "timerDelete" => Done(() => TimeService.DeleteTimer(data.GetProperty("id").GetInt32())),
+            "timerUpdate" => TimeService.EditTimer(data.GetProperty("id").GetInt32(), data.GetProperty("title").GetString() ?? "", data.GetProperty("minutes").GetInt32()),
             "reminderAdd" => Done(() => TimeService.Remind(data.GetProperty("title").GetString() ?? "", data.GetProperty("dueAt").GetInt64(), data.TryGetProperty("fast", out var f) && f.GetBoolean())),
+            "reminderUpdate" => TimeService.EditReminder(data.GetProperty("id").GetInt32(), data.GetProperty("title").GetString() ?? "", data.GetProperty("dueAt").GetInt64()),
             "reminderDone" => Done(() => TimeService.DoneReminder(data.GetProperty("id").GetInt32())),
             "reminderCancel" => Done(() => TimeService.CancelReminder(data.GetProperty("id").GetInt32())),
             "reminderDelete" => Done(() => TimeService.DeleteReminder(data.GetProperty("id").GetInt32())),
@@ -241,24 +278,21 @@ public partial class MainWindow : Window
     {
         using var db = new AppDb();
         var blocks = db.Blocks.Where(b => b.Date.CompareTo(start) >= 0 && b.Date.CompareTo(end) <= 0).ToList();
-        var ids = blocks.Select(b => b.Id).ToList();
         long from = new DateTimeOffset(DateTime.ParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToUnixTimeMilliseconds();
         long to = new DateTimeOffset(DateTime.ParseExact(end, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(1)).ToUnixTimeMilliseconds();
         var reminders = db.Reminders.Where(r => r.Status != "Cancelled" && r.DueAt >= from && r.DueAt < to).ToList();
-        return new { types = db.BlockTypes.ToList(), subs = db.BlockSubcategories.ToList(), blocks, events = db.QuickEvents.Where(q => ids.Contains(q.BlockId)).ToList(), reminders };
+        return new { types = db.BlockTypes.ToList(), subs = db.BlockSubcategories.ToList(), blocks, reminders };
     }
 
-    // Data for the dedicated statistics page (blocks, appointments + timer focus inside the range).
+    // Data for the dedicated statistics page (blocks + timer focus inside the range).
     static object GetStats(string start, string end)
     {
         using var db = new AppDb();
         var blocks = db.Blocks.Where(b => b.Date.CompareTo(start) >= 0 && b.Date.CompareTo(end) <= 0).AsNoTracking().ToList();
-        var ids = blocks.Select(b => b.Id).ToList();
-        var events = db.QuickEvents.Where(q => ids.Contains(q.BlockId)).AsNoTracking().ToList();
         long from = new DateTimeOffset(DateTime.ParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture)).ToUnixTimeMilliseconds();
         long to = new DateTimeOffset(DateTime.ParseExact(end, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddDays(1)).ToUnixTimeMilliseconds();
         var timers = db.Timers.Where(t => t.CreatedAt >= from && t.CreatedAt < to).AsNoTracking().ToList();
-        return new { types = db.BlockTypes.AsNoTracking().ToList(), subs = db.BlockSubcategories.AsNoTracking().ToList(), blocks, events, timers };
+        return new { types = db.BlockTypes.AsNoTracking().ToList(), subs = db.BlockSubcategories.AsNoTracking().ToList(), blocks, timers };
     }
 
     // A subcategory only counts when it exists and belongs to the block's type; otherwise none.
@@ -280,7 +314,8 @@ public partial class MainWindow : Window
         using var db = new AppDb();
         var b = db.Blocks.Find(d.GetProperty("id").GetInt32());
         if (b == null) return false;
-        int oldS = b.StartMin, oldLen = b.EndMin - b.StartMin; string oldDate = b.Date, oldStatus = b.Status;
+        string oldStatus = b.Status;
+        Alerts.CloseBlockPrompt(b.Id);
         b.Date = d.GetProperty("date").GetString()!;
         b.StartMin = d.GetProperty("startMin").GetInt32();
         b.EndMin = d.GetProperty("endMin").GetInt32();
@@ -288,17 +323,7 @@ public partial class MainWindow : Window
         if (d.TryGetProperty("subId", out var sb)) b.SubId = ValidSub(db, sb.GetInt32(), b.TypeId);
         if (d.TryGetProperty("status", out var st)) b.Status = st.GetString() ?? "Planned";
         if (d.TryGetProperty("notes", out var nt)) b.Notes = nt.GetString() ?? "";
-        // Moving a block moves its quick events with it (and re-arms them)
-        if ((b.Date != oldDate || b.StartMin != oldS) && b.EndMin - b.StartMin == oldLen)
-            foreach (var q in db.QuickEvents.Where(q => q.BlockId == b.Id).ToList()) {
-                q.TimeMin += b.StartMin - oldS;
-                // attended/skipped stays that way unless the new time is still ahead
-                bool ahead = DateTime.ParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddMinutes(q.TimeMin) > DateTime.Now;
-                if (ahead || q.Status is not ("Confirmed" or "Skipped")) q.Status = "Pending";
-                Alerts.Close(q.Id);
-            }
         db.SaveChanges();
-        if (b.Status == "Cancelled") foreach (var q in db.QuickEvents.Where(q => q.BlockId == b.Id).ToList()) Alerts.Close(q.Id);
         if (b.Status == "Done" && oldStatus != "Done") Toasts.Show(AppSettings.Lang() == "ar" ? "برافو، خلصت المهمة" : "Nice, task done", Ui.TypeName(db.BlockTypes.Find(b.TypeId)?.Name ?? ""), seconds: 5);
         return true;
     }
@@ -306,40 +331,10 @@ public partial class MainWindow : Window
     static object DeleteBlock(int id)
     {
         using var db = new AppDb();
-        var evs = db.QuickEvents.Where(q => q.BlockId == id).ToList();
-        foreach (var q in evs) Alerts.Close(q.Id);
-        db.QuickEvents.RemoveRange(evs);
+        Alerts.CloseBlockPrompt(id);
         var b = db.Blocks.Find(id);
         if (b != null) db.Blocks.Remove(b);
         db.SaveChanges();
-        return true;
-    }
-
-    static object SaveEvent(JsonElement d)
-    {
-        using var db = new AppDb();
-        int id = d.GetProperty("id").GetInt32();
-        int bid = d.GetProperty("blockId").GetInt32(), tm = d.GetProperty("timeMin").GetInt32(), du = d.GetProperty("durationMin").GetInt32();
-        var date = db.Blocks.Find(bid)?.Date;
-        // no two appointments may overlap on the same day
-        if (db.QuickEvents.Any(x => x.Id != id && x.TimeMin < tm + du && x.TimeMin + x.DurationMin > tm && db.Blocks.Any(b2 => b2.Id == x.BlockId && b2.Date == date))) return false;
-        var q = id == 0 ? new QuickEvent() : db.QuickEvents.Find(id)!;
-        if (id == 0) db.QuickEvents.Add(q);
-        if (id == 0 || q.TimeMin != tm) q.Status = "Pending";
-        q.BlockId = d.GetProperty("blockId").GetInt32();
-        q.TimeMin = d.GetProperty("timeMin").GetInt32();
-        q.DurationMin = d.GetProperty("durationMin").GetInt32();
-        q.Title = d.GetProperty("title").GetString() ?? "";
-        db.SaveChanges(); Alerts.Close(q.Id);
-        return q;
-    }
-
-    static object DeleteEvent(int id)
-    {
-        using var db = new AppDb();
-        var q = db.QuickEvents.Find(id);
-        if (q != null) { db.QuickEvents.Remove(q); db.SaveChanges(); }
-        Alerts.Close(id);
         return true;
     }
 
@@ -391,14 +386,12 @@ public partial class MainWindow : Window
         return true;
     }
 
-    // Exact restore of one block + its appointments (used by undo/redo). state == null deletes the block.
+    // Exact restore of one block (used by undo/redo). state == null deletes the block.
     static object SetBlockState(JsonElement d)
     {
         int id = d.GetProperty("id").GetInt32(); var st = d.GetProperty("state");
         using var db = new AppDb();
-        var old = db.QuickEvents.Where(q => q.BlockId == id).ToList();
-        foreach (var q in old) Alerts.Close(q.Id);
-        db.QuickEvents.RemoveRange(old); db.SaveChanges();
+        Alerts.CloseBlockPrompt(id);
         var b = db.Blocks.Find(id);
         if (st.ValueKind == JsonValueKind.Null) { if (b != null) { db.Blocks.Remove(b); db.SaveChanges(); } return true; }
         var bj = st.GetProperty("block");
@@ -406,23 +399,18 @@ public partial class MainWindow : Window
         b.TypeId = bj.GetProperty("typeId").GetInt32(); b.SubId = ValidSub(db, bj.TryGetProperty("subId", out var sb) ? sb.GetInt32() : 0, b.TypeId); b.Date = bj.GetProperty("date").GetString()!;
         b.StartMin = bj.GetProperty("startMin").GetInt32(); b.EndMin = bj.GetProperty("endMin").GetInt32();
         b.Notes = bj.GetProperty("notes").GetString() ?? ""; b.Status = bj.GetProperty("status").GetString() ?? "Planned";
-        foreach (var e in st.GetProperty("events").EnumerateArray())
-            db.QuickEvents.Add(new QuickEvent { Id = e.GetProperty("id").GetInt32(), BlockId = id, TimeMin = e.GetProperty("timeMin").GetInt32(),
-                DurationMin = e.GetProperty("durationMin").GetInt32(), Title = e.GetProperty("title").GetString() ?? "", Status = e.GetProperty("status").GetString() ?? "Pending" });
         db.SaveChanges();
         return true;
     }
 
     static object TestAlert(string kind)
     {
-        var now = DateTime.Now; var lang = AppSettings.Lang(); bool ar = lang == "ar";
+        bool ar = AppSettings.Lang() == "ar";
         if (kind == "Island") { Island?.Preview(); return true; }
         if (kind == "Done") { Toasts.Show(ar ? "برافو، خلصت" : "Done", ar ? "تجربة التنبيه" : "Test alert"); return true; }
         if (kind == "Fast") { Toasts.Show(ar ? "تذكير سريع" : "Fast reminder", ar ? "تجربة التنبيه" : "Test alert", Ui.AccentHex); return true; }
         if (kind == "TimerAlarm") { Alarms.Preview("timer", ar ? "تجربة منبه التايمر" : "Timer alarm test", ar ? "منبه التايمر" : "Timer alarm", m => TimeService.Start(ar ? "تجربة" : "Test", m * 60)); return true; }
         if (kind == "ReminderAlarm") { Alarms.Preview("reminder", ar ? "تجربة منبه التذكير" : "Reminder alarm test", ar ? "تذكير" : "Reminder", m => TimeService.Remind(ar ? "تجربة" : "Test", TimeService.Now + m * 60000L, true)); return true; }
-        var q = new QuickEvent { Id = kind == "Missed" ? -2 : -1, Title = lang == "ar" ? "تجربة التنبيه" : "Test alert", TimeMin = now.Hour * 60 + now.Minute };
-        Alerts.Close(q.Id); Alerts.Show(q, kind, lang, AppSettings.Get("sound", true), 0);
         return true;
     }
 }

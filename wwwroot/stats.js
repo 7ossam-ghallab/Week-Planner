@@ -45,7 +45,7 @@ function drawStatsPage(){
   $('statsRange').textContent = `${mode} · ${rng}`;
   statsSyncControls();
   const fresh = statsRaw && statsRawRange === statsRangeKey();
-  const st = statsCompute(fresh ? statsRaw : { types: [], blocks: [], events: [], timers: [] });
+  const st = statsCompute(fresh ? statsRaw : { types: [], blocks: [], timers: [] });
   statsRenderSummary(st);
   statsRenderDaily(st);
   statsRenderTypes(st);
@@ -68,18 +68,16 @@ function statsCompute(raw){
   const days = [], by = {}, start = parseIso(statsStart), end = parseIso(statsEnd);
   for (let d = new Date(start); d <= end; d = addDays(d, 1)){
     const k = iso(d);
-    const day = { date: k, minutes: 0, done: 0, blocks: 0, doneBlocks: 0, cancelled: 0, types: {}, focus: 0,
-      appts: { Confirmed: 0, Missed: 0, Skipped: 0, Pending: 0 }, blockList: [], eventList: [] };
+    const day = { date: k, minutes: 0, done: 0, blocks: 0, doneBlocks: 0, cancelled: 0, types: {}, focus: 0, blockList: [] };
     days.push(day); by[k] = day;
   }
-  const types = raw.types || [], bmap = {};
+  const types = raw.types || [];
   // The statistics range may include types that are not part of the week currently loaded,
   // so make sure every type returned by getStats is resolvable by name/icon/colour.
   types.forEach(x => { tmap[x.id] = x; });
   if (raw.subs) subs = raw.subs;
   const subTotals = {};
   (raw.blocks || []).forEach(b => {
-    bmap[b.id] = b;
     const day = by[b.date];
     if (!day) return;
     if (b.status === 'Cancelled') { day.cancelled++; return; }
@@ -92,25 +90,17 @@ function statsCompute(raw){
     if (b.status === 'Done') { day.done += m; day.doneBlocks++; }
     day.blockList.push(b);
   });
-  (raw.events || []).forEach(ev => {
-    const b = bmap[ev.blockId]; if (!b || b.status === 'Cancelled') return;
-    const day = by[b.date]; if (!day) return;
-    const k = ev.status === 'Warned' ? 'Pending' : ev.status;
-    if (day.appts[k] != null) day.appts[k]++;
-    day.eventList.push({ ...ev, status: k, date: b.date });
-  });
   (raw.timers || []).forEach(tm => {
     const day = by[iso(new Date(tm.createdAt))]; if (!day) return;
     const left = tm.status === 'Running' ? Math.max(0, Math.ceil((tm.endsAt - Date.now()) / 1000)) : tm.remainingSec;
     day.focus += Math.max(0, tm.durationSec - left);
   });
-  const typeTotals = {}, appts = { Confirmed: 0, Missed: 0, Skipped: 0, Pending: 0 };
+  const typeTotals = {};
   let total = 0, done = 0, blocks = 0, doneBlocks = 0, cancelled = 0, focus = 0, active = 0;
   days.forEach(d => {
     total += d.minutes; done += d.done; blocks += d.blocks; doneBlocks += d.doneBlocks; cancelled += d.cancelled; focus += d.focus;
     if (d.blocks || d.focus) active++;
     Object.entries(d.types).forEach(([id, m]) => typeTotals[id] = (typeTotals[id] || 0) + m);
-    Object.keys(appts).forEach(k => appts[k] += d.appts[k]);
   });
   const typeList = Object.entries(typeTotals).sort((a, b) => b[1] - a[1]);
   const busiest = [...days].sort((a, b) => b.minutes - a.minutes)[0];
@@ -120,22 +110,19 @@ function statsCompute(raw){
   if (cursor > end) cursor = new Date(end);
   while (cursor >= start) {
     const d = by[iso(cursor)];
-    if (!d || !(d.blocks || d.focus || d.eventList.length)) break;
+    if (!d || !(d.blocks || d.focus)) break;
     streak++; cursor = addDays(cursor, -1);
   }
-  return { raw, days, by, types, typeTotals, typeList, subList: Object.values(subTotals).sort((a, b) => b.minutes - a.minutes), appts, total, done, blocks, doneBlocks, cancelled, focus, active,
+  return { raw, days, by, types, typeTotals, typeList, subList: Object.values(subTotals).sort((a, b) => b.minutes - a.minutes), total, done, blocks, doneBlocks, cancelled, focus, active,
     busiest: busiest && busiest.minutes ? busiest : null, streak, avg: total / Math.max(1, days.length) };
 }
 
 function statsRenderSummary(st){
-  const attended = st.appts.Confirmed, missed = st.appts.Missed, skipped = st.appts.Skipped;
-  const den = attended + missed + skipped;
   const cards = [
     ['clock', 'stTotalTime', `${hrs(st.total)} ${t('h')}`, `${t('stDoneTime')}: ${hrs(st.done)} ${t('h')}`],
     ['calendar-clock', 'stBlockCount', st.blocks, `${st.doneBlocks} ${t('stDoneCount')} · ${st.cancelled} ${t('stCancelled')}`],
     ['percent', 'stCompletion', `${pct(st.doneBlocks, st.blocks)}%`, `${t('stAvgDay')}: ${hrs(st.avg)} ${t('h')}`],
     ['timer', 'stFocus', `${mins(st.focus)} ${t('stMinutes')}`, `${st.streak} ${t('stStreak')}`],
-    ['check', 'stAttended', den ? `${pct(attended, den)}%` : '—', `${attended} ${t('stAttended')} · ${missed} ${t('stMissed')}`],
     ['trending-up', 'stBusiest', st.busiest ? new Intl.DateTimeFormat(loc(), { weekday: 'short', day: 'numeric' }).format(parseIso(st.busiest.date)) : '—', st.busiest ? `${hrs(st.busiest.minutes)} ${t('h')}` : t('stNoData')]
   ];
   $('statsSummary').innerHTML = cards.map(([icon, k, v, sub]) =>
@@ -286,11 +273,9 @@ function statsRenderDayDetail(st){
     const tp = tmap[b.typeId] || { name: '?', color: '#888' };
     return `<div class="day-row"><i class="tdot" style="background:${tp.color}"></i><span class="grow">${tname(tp)}<small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small></span><em class="pill ${b.status}">${t('st' + (b.status || 'Planned'))}</em></div>`;
   }).join('');
-  const evs = d.eventList.slice().sort((a, b) => a.timeMin - b.timeMin).map(e =>
-    `<div class="day-row"><i class="dot ${e.status}"></i><span class="grow">${esc(e.title || t('untitled'))}<small>${fmt(e.timeMin)} – ${fmt(e.timeMin + e.durationMin)}</small></span><em class="pill ${e.status}">${t({ Confirmed: 'ok', Missed: 'missed', Skipped: 'skipped' }[e.status] || 'pend')}</em></div>`).join('');
   host.innerHTML = `<section class="card day-detail"><div class="day-detail-h"><h3>${t('stDayDetail')} · ${statsFullDate(d.date)}</h3><button type="button" data-close-day>${ic('x')}</button></div>
-    <div class="day-detail-sums"><span>${t('stTotalTime')}: <b>${hrs(d.minutes)} ${t('h')}</b></span><span>${t('stDoneTime')}: <b>${hrs(d.done)} ${t('h')}</b></span><span>${t('stFocus')}: <b>${mins(d.focus)} ${t('stMinutes')}</b></span><span>${t('stAppts')}: <b>${d.eventList.length}</b></span></div>
-    ${blocks ? `<h4>${t('stBlockCount')}</h4>${blocks}` : ''}${evs ? `<h4>${t('stAppts')}</h4>${evs}` : ''}${!blocks && !evs ? `<p class="hint empty">${t('stNoData')}</p>` : ''}</section>`;
+    <div class="day-detail-sums"><span>${t('stTotalTime')}: <b>${hrs(d.minutes)} ${t('h')}</b></span><span>${t('stDoneTime')}: <b>${hrs(d.done)} ${t('h')}</b></span><span>${t('stFocus')}: <b>${mins(d.focus)} ${t('stMinutes')}</b></span></div>
+    ${blocks ? `<h4>${t('stBlockCount')}</h4>${blocks}` : `<p class="hint empty">${t('stNoData')}</p>`}</section>`;
 }
 
 // ---- interactions ----

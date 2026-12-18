@@ -26,10 +26,10 @@ Dummy data, Space theme.
 
 ## Features
 
-- **Planning** — week / month / year views, color-coded time blocks, appointments inside blocks
-- **Timers & reminders** — full-screen alarm windows with looping sound, snooze and stop; quick controls from the top Dynamic Island (hover handle, swipe up for a quick note)
+- **Planning** — week / month / year views, color-coded time blocks with subcategories and notes; blocks switch to **In progress** when their time starts, and when the time is up a prompt lets you extend the time, keep it as done, or cancel it
+- **Timers & reminders** — full-screen alarm windows with looping sound, snooze and stop; edit any timer/reminder name and time; quick controls from the top Dynamic Island (hover handle, swipe up for a quick note)
 - **Notes** — rich-text editor, search, pinning; quick-add via the island
-- **Statistics** — weekly/monthly/custom ranges, interactive charts, completion and appointment breakdowns, plus per-day totals in the calendar
+- **Statistics** — weekly/monthly/custom ranges, interactive charts, completion breakdowns, plus per-day totals in the calendar
 - **Appearance** — Dark, Light, and Space (black sky with drifting stars and shooting stars) themes; accent colors, corner roundness, 12/24-hour clock; full Arabic RTL and English LTR layouts
 
 ## Build & run

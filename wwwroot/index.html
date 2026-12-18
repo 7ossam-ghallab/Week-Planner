@@ -76,14 +76,6 @@
 </div>
 </main>
 <section id="bottom"><div id="stats"></div></section>
-<dialog id="evDlg">
-  <h3 id="evH"></h3>
-  <label><span data-i18n="evTitle"></span><input id="evTitle"></label>
-  <label><span data-i18n="evTime"></span><input id="evTime" type="time"></label>
-  <small id="evBusy" class="hint"></small>
-  <label><span data-i18n="evDur"></span><select id="evDur"></select></label>
-  <div class="btns"><button id="evDel" data-i18n="del"></button><button id="evCancel" data-i18n="cancel"></button><button id="evSave" class="pri" data-i18n="save"></button></div>
-</dialog>
 <dialog id="blkDlg">
   <button id="blkEditBtn" type="button" data-i18n-title="editType"></button>
   <div id="blkView"></div>
@@ -113,9 +105,21 @@
   <div class="btns"><button id="setClose" class="pri" data-i18n="close"></button></div>
 </dialog>
 <dialog id="cfDlg"><h3 id="cfMsg"></h3><div class="btns"><button id="cfNo" data-i18n="cancel"></button><button id="cfYes" class="danger" data-i18n="del"></button></div></dialog>
+<dialog id="tmEditDlg">
+  <h3 data-ar="تعديل التايمر" data-en="Edit timer"></h3>
+  <label><span data-ar="اسم التايمر" data-en="Timer name"></span><input id="tmEdTitle" dir="auto"></label>
+  <label><span data-ar="المدة بالدقايق" data-en="Duration (minutes)"></span><input id="tmEdMin" type="number" min="1" max="1440"></label>
+  <div class="btns"><button id="tmEdCancel" data-ar="إلغاء" data-en="Cancel"></button><button id="tmEdSave" class="pri" data-ar="حفظ" data-en="Save"></button></div>
+</dialog>
+<dialog id="rmEditDlg">
+  <h3 data-ar="تعديل التذكير" data-en="Edit reminder"></h3>
+  <label><span data-ar="اسم التذكير" data-en="Reminder name"></span><input id="rmEdTitle" dir="auto"></label>
+  <div class="two"><label><span data-ar="التاريخ" data-en="Date"></span><input id="rmEdDay" type="date"></label><label><span data-ar="الوقت" data-en="Time"></span><input id="rmEdTime" type="time"></label></div>
+  <div class="btns"><button id="rmEdCancel" data-ar="إلغاء" data-en="Cancel"></button><button id="rmEdSave" class="pri" data-ar="حفظ" data-en="Save"></button></div>
+</dialog>
 <dialog id="noteDlg">
   <h3 data-i18n="noteEdit"></h3>
-  <label><span data-i18n="evTitle"></span><input id="noteEdTitle" dir="auto"></label>
+  <label><span data-i18n="noteTitle"></span><input id="noteEdTitle" dir="auto"></label>
   <div class="field"><span class="hint" data-i18n="noteBody"></span><div id="noteEdRte"></div></div>
   <div class="btns"><button id="noteEdDel" data-i18n="del"></button><button id="noteEdCancel" data-i18n="cancel"></button><button id="noteEdSave" class="pri" data-i18n="save"></button></div>
 </dialog>

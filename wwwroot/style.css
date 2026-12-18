@@ -172,16 +172,10 @@ html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .block.Cancelled{opacity:.5;background-image:repeating-linear-gradient(45deg,#0002 0 6px,transparent 6px 12px)}
 .block .h{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize}.block .h.l{left:0}.block .h.r{right:0}
 .block .h:hover{background:#0003}
-.block .del,.block .add,.block .done{position:absolute;top:3px;width:18px;height:18px;padding:1px;line-height:1;display:none;background:#0a1220a0;color:#fff;border:1px solid #ffffff38;border-radius:6px}
-.block .del{inset-inline-end:12px}.block .add{inset-inline-end:34px}.block .done{inset-inline-end:56px}
-.block:hover .del,.block:hover .add,.block:hover .done{display:block}
-.block .del:hover,.block .add:hover,.block .done:hover{background:#0a1220e0;transform:none}
-/* Appointment labels sit below the block (outside it, in the gap under its bottom edge),
-   so they never cover the block's text; the thin time strip stays at the block's bottom. */
-.evl{position:absolute;bottom:-10px;height:14px;line-height:13px;padding:0 6px;font-size:9px;font-weight:600;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:3;color:#10141A;border:1px solid #ffffff38;box-shadow:0 2px 6px #0003}
-.ev{position:absolute;bottom:4px;height:6px;border-radius:3px;cursor:pointer;z-index:2;box-shadow:0 0 0 1px var(--panel)}
-.ev.Pending,.evl.Pending{background:#d8dfeb}.ev.Warned,.evl.Warned{background:#ffca57}.ev.Missed{background:#f16b75}.evl.Missed{background:#e5484d;color:#fff}
-.ev.Confirmed{background:#3fd49a}.evl.Confirmed{background:#2fa56f;color:#fff}.ev.Skipped{background:#8794a9}.evl.Skipped{background:#7a8699;color:#fff}
+.block .del,.block .done{position:absolute;top:3px;width:18px;height:18px;padding:1px;line-height:1;display:none;background:#0a1220a0;color:#fff;border:1px solid #ffffff38;border-radius:6px}
+.block .del{inset-inline-end:12px}.block .done{inset-inline-end:34px}
+.block:hover .del,.block:hover .done{display:block}
+.block .del:hover,.block .done:hover{background:#0a1220e0;transform:none}
 
 /* ---- reminders on the calendar ---- */
 .rmk{position:absolute;top:3px;height:18px;display:inline-flex;align-items:center;gap:4px;padding:0 6px;max-width:170px;
@@ -207,7 +201,6 @@ html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .bar u{display:block;height:100%;border-radius:3px}
 .cnts em{margin:2px 0}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px}
-.dot.Pending{background:#d8dfeb}.dot.Missed{background:#e5484d}.dot.Confirmed{background:#2fa56f}.dot.Skipped{background:#8794a9}
 
 /* ---- month / year ---- */
 #cal{direction:var(--dir)}
@@ -219,7 +212,6 @@ html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .mday:hover,.yd:hover{border-color:var(--accent)}
 .mday.out{opacity:.4}
 .mday.today,.yd.today{border-color:var(--accent);outline:1px solid var(--accent)}
-.miss{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5484d;text-decoration:none}
 .ygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
 .ymonth{padding:15px}.ymonth h4{margin:0 0 8px;font-size:14px;cursor:pointer}.ymonth h4:hover{color:var(--accent)}
 .ydays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
@@ -324,8 +316,6 @@ dialog .hint{display:block;margin:-6px 0 12px}
 .bv-cell{padding:10px 12px;background:var(--field);border:1px solid var(--line);border-radius:var(--r-sm)}
 .bv-cell small{display:block;color:var(--dim);font-size:11px;margin-bottom:3px}.bv-cell b{font-size:14px}
 #blkView h4{margin:14px 0 8px;font-size:13px;color:var(--dim);font-weight:650}
-.bv-evs{display:flex;flex-direction:column;gap:6px}
-.bv-ev{display:flex;align-items:center;gap:8px;font-size:13px;padding:7px 10px;background:var(--field);border:1px solid var(--line);border-radius:var(--r-sm)}
 .rte-box{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--field);margin-top:6px;overflow:hidden}
 .rte-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .rte-bar{display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:5px;border-bottom:1px solid var(--line);background:var(--panel2)}
@@ -437,7 +427,6 @@ dialog .hint{display:block;margin:-6px 0 12px}
 .mday-meta em{font-style:normal;font-size:12px;font-weight:650;color:var(--text)}
 .mday-meta small{font-size:10.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mday:not(.has) .mbar{background:color-mix(in srgb,var(--line) 55%,transparent)}
-.mday .miss{margin-top:1px}
 .mday:hover .mday-meta small,.mday:hover .mday-meta em{color:var(--text)}
 
 /* =========================================================
