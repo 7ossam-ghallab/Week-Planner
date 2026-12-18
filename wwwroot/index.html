@@ -118,10 +118,29 @@
   <div class="btns"><button id="rmEdCancel" data-ar="إلغاء" data-en="Cancel"></button><button id="rmEdSave" class="pri" data-ar="حفظ" data-en="Save"></button></div>
 </dialog>
 <dialog id="noteDlg">
-  <h3 data-i18n="noteEdit"></h3>
-  <label><span data-i18n="noteTitle"></span><input id="noteEdTitle" dir="auto"></label>
-  <div class="field"><span class="hint" data-i18n="noteBody"></span><div id="noteEdRte"></div></div>
-  <div class="btns"><button id="noteEdDel" data-i18n="del"></button><button id="noteEdCancel" data-i18n="cancel"></button><button id="noteEdSave" class="pri" data-i18n="save"></button></div>
+  <div id="noteView">
+    <button id="noteVClose" type="button" class="nv-close" data-i18n-title="close"></button>
+    <div class="nv-head">
+      <div id="noteVIcon" class="nv-icon"></div>
+      <div class="nv-headtext">
+        <span class="nv-eyebrow" data-i18n="noteBody"></span>
+        <h3 id="noteVTitle" dir="auto"></h3>
+      </div>
+    </div>
+    <div id="noteVMeta" class="nv-meta"></div>
+    <div id="noteVBody" class="notes nv-body" dir="auto"></div>
+    <div class="btns nv-actions">
+      <button id="noteVDel" type="button"></button>
+      <button id="noteVCloseBtn" type="button" data-i18n="close"></button>
+      <button id="noteVEdit" type="button" class="pri"></button>
+    </div>
+  </div>
+  <div id="noteEditPane" style="display:none">
+    <h3 data-i18n="noteEdit"></h3>
+    <label><span data-i18n="noteTitle"></span><input id="noteEdTitle" dir="auto"></label>
+    <div class="field"><span class="hint" data-i18n="noteBody"></span><div id="noteEdRte"></div></div>
+    <div class="btns"><button id="noteEdDel" data-i18n="del"></button><button id="noteEdCancel" data-i18n="cancel"></button><button id="noteEdSave" class="pri" data-i18n="save"></button></div>
+  </div>
 </dialog>
 <div id="chartTip" role="tooltip"></div>
 <div id="toast"></div>

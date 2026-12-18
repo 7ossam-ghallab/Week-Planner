@@ -1,5 +1,5 @@
 // ---- Notes page: quick composer + searchable cards + rich-text editor ----
-let notes = [], noteQuery = '', noteEditId = 0, noteRte = null;
+let notes = [], noteQuery = '', noteEditId = 0, noteCtx = null, noteRte = null;
 
 function openNotes(){
   applyStatic();
@@ -48,13 +48,37 @@ function drawNotesPage(){
   }).join('');
 }
 
+function noteSetMode(edit){
+  $('noteView').style.display = edit ? 'none' : '';
+  $('noteEditPane').style.display = edit ? '' : 'none';
+}
+
+function noteOpenView(n){
+  noteCtx = n; noteEditId = 0;
+  $('noteVIcon').innerHTML = ic('sticky-note');
+  $('noteVTitle').textContent = n.title || t('untitledNote');
+  const meta = [`<span class="nv-chip">${ic('clock')}${t('updated')} ${noteDate(n)}</span>`];
+  if (n.pinned) meta.unshift(`<span class="nv-chip pin">${ic('sticky-note')}${t('pinned')}</span>`);
+  $('noteVMeta').innerHTML = meta.join('');
+  const body = $('noteVBody');
+  body.innerHTML = noteToHtml(n.body || '');
+  const empty = !body.textContent.trim() && !body.querySelector('li,br');
+  body.classList.toggle('is-empty', empty);
+  body.dataset.empty = t('noNotes');
+  $('noteVEdit').innerHTML = ic('pencil') + t('edit');
+  $('noteVDel').innerHTML = ic('trash-2') + t('del');
+  noteSetMode(false);
+  if (!$('noteDlg').open) $('noteDlg').showModal();
+}
+
 function noteOpenEditor(n){
-  noteEditId = n.id;
+  noteCtx = n; noteEditId = n.id;
   $('noteEdTitle').value = n.title || '';
   noteRte ??= makeRte($('noteEdRte'));
   noteRte.repaint(); noteRte.set(n.body || '');
   $('noteEdDel').style.display = '';
-  $('noteDlg').showModal();
+  noteSetMode(true);
+  if (!$('noteDlg').open) $('noteDlg').showModal();
 }
 
 $('notesList').addEventListener('click', async e => {
@@ -67,7 +91,8 @@ $('notesList').addEventListener('click', async e => {
     if (!await ask(t('noteDeleteAsk'))) return;
     await call('deleteNote', { id: n.id }); await loadNotes(); return;
   }
-  if (act === 'edit' || !act) noteOpenEditor(n);
+  if (act === 'edit') return noteOpenEditor(n);
+  if (!act) noteOpenView(n);
 });
 
 $('noteSave').onclick = async () => {
@@ -88,7 +113,15 @@ $('noteSearch').addEventListener('input', () => {
   noteSearchTimer = setTimeout(() => { noteQuery = $('noteSearch').value.trim(); loadNotes(); }, 220);
 });
 
-$('noteEdCancel').onclick = () => $('noteDlg').close();
+$('noteVClose').onclick = $('noteVCloseBtn').onclick = () => $('noteDlg').close();
+$('noteVEdit').onclick = () => { if (noteCtx) noteOpenEditor(noteCtx); };
+$('noteVDel').onclick = async () => {
+  if (!noteCtx || !await ask(t('noteDeleteAsk'))) return;
+  await call('deleteNote', { id: noteCtx.id });
+  $('noteDlg').close(); await loadNotes();
+};
+$('noteDlg').addEventListener('close', () => { noteEditId = 0; noteCtx = null; });
+$('noteEdCancel').onclick = () => { if (noteCtx) noteOpenView(noteCtx); else $('noteDlg').close(); };
 $('noteEdSave').onclick = async () => {
   if (!noteEditId) return;
   await call('updateNote', { id: noteEditId, title: $('noteEdTitle').value.trim() || t('untitledNote'), body: noteRte ? noteRte.get() : '' });
