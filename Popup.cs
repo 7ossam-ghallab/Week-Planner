@@ -274,7 +274,7 @@ public class TopPopup : Window
     IslandProfile active = new();
     readonly Dictionary<string, IslandHandle> handles = new();
     string? hoverId; DateTime hoverSince;
-    bool hiding; int hideGen;
+    bool hiding, overlayOpen; int hideGen;
 
     public TopPopup()
     {
@@ -397,6 +397,12 @@ public class TopPopup : Window
 
     void Poll()
     {
+        if (overlayOpen || NoteViewerWindow.AnyOpen)
+        {
+            if (IsVisible) HideIsland(animate: false);
+            foreach (var h in handles.Values) h.Place(0, 0, 0, false);
+            return;
+        }
         GetCursorPos(out var m);
         var screen = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
         double k = screen.Width / SystemParameters.PrimaryScreenWidth;
@@ -482,10 +488,11 @@ public class TopPopup : Window
         return t.Length > 90 ? t[..90].TrimEnd() + "…" : t;
     }
 
-    void OpenNotesPage()
+    void OpenNoteWindow(Note n)
     {
         HideIsland(animate: false);
-        if (Application.Current.MainWindow is MainWindow mw) { mw.ShowMain(); mw.OpenNotesView(); }
+        foreach (var h in handles.Values) h.Place(0, 0, 0, false);
+        NoteViewerWindow.Open(n);
     }
     void OpenRemindersPage()
     {
@@ -545,7 +552,7 @@ public class TopPopup : Window
                     if (cur == null)
                     {
                         var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 8, 0, 0) };
-                        row.Children.Add(Ui.Btn(Ui.Play, Ar ? "ابدأ دلوقتي" : "Start now", StartNowForm, Ui.AccentHex));
+                        row.Children.Add(Ui.Btn(Ui.Play, Ar ? "ابدأ دلوقتي" : "Start now", OpenStartNowPopup, Ui.AccentHex));
                         row.Children.Add(Ui.Btn(Ui.Calendar, Ar ? "بلوك بعدين" : "Add later", LaterBlockForm));
                         p.Children.Add(row);
                     }
@@ -580,14 +587,22 @@ public class TopPopup : Window
                     p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
                     var snip = Snippet(n.Body);
                     if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
+                    var showAll = new Button
+                    {
+                        Content = Ui.Text(Ar ? "عرض الكل" : "Show All", 11.5, Ui.On(noteColor.Color), true),
+                        Style = Ui.ButtonStyle, Background = noteColor, Padding = new Thickness(10, 4, 10, 4),
+                        Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch, Cursor = Cursors.Hand
+                    };
+                    showAll.Click += (_, e) => { e.Handled = true; OpenNoteWindow(n); };
+                    p.Children.Add(showAll);
                     var item = new Border
                     {
                         Child = p, Background = new SolidColorBrush(tint), BorderBrush = noteColor,
                         BorderThickness = new Thickness(Ar ? 1 : 5, 1, Ar ? 5 : 1, 1),
                         CornerRadius = new CornerRadius(Math.Max(0, Math.Round(Ui.R * 0.65))),
-                        Padding = new Thickness(12, 7, 12, 8), Margin = new Thickness(0, i == 0 ? 0 : 8, 0, 0), Cursor = Cursors.Hand
+                        Padding = new Thickness(12, 8, 12, 10), Margin = new Thickness(0, i == 0 ? 0 : 8, 0, 0), Cursor = Cursors.Hand
                     };
-                    item.MouseLeftButtonUp += (_, _) => OpenNotesPage();
+                    item.MouseLeftButtonUp += (_, _) => OpenNoteWindow(n);
                     group.Children.Add(item);
                 }
                 notesBox.Children.Add(Ui.Section(Ar ? "ملاحظات" : "Notes", Ui.Accent, group, Ar));
@@ -778,71 +793,8 @@ public class TopPopup : Window
     }
 
     // ---- Quick block creation from the island's empty "Now" section ----
-    void AddChoice(Panel host, string text, bool selected, Action onClick, string? color = null)
-    {
-        Brush bg = Ui.Soft; Color c = Ui.AccentC; bool hasColor = false;
-        if (selected) { bg = Ui.Accent; }
-        if (color != null)
-        {
-            try
-            {
-                c = (Color)ColorConverter.ConvertFromString(color)!; hasColor = true;
-                if (selected) bg = new SolidColorBrush(c);
-            }
-            catch { }
-        }
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        if (hasColor && !selected)
-            row.Children.Add(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(Ui.Text(text, 12, selected ? Ui.On(c) : Ui.Fg, selected));
-        var b = new Button
-        {
-            Content = row, Style = Ui.ButtonStyle, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 6, 6),
-            Background = bg, BorderBrush = selected ? Brushes.Transparent : Ui.Edge, BorderThickness = new Thickness(1)
-        };
-        b.Click += (_, _) => onClick();
-        host.Children.Add(b);
-    }
-
     // Category + subcategory picker shared by the Start now and Add later forms.
-    (StackPanel ui, Func<int> typeId, Func<int> subId) BlockPicker()
-    {
-        using var db = new AppDb();
-        var types = db.BlockTypes.AsNoTracking().OrderBy(t => t.Id).ToList();
-        var subs = db.BlockSubcategories.AsNoTracking().ToList();
-        int selType = types.FirstOrDefault()?.Id ?? 0, selSub = 0;
-        var typeWrap = new WrapPanel();
-        var subWrap = new WrapPanel();
-        var root = new StackPanel();
-        void PaintSubs()
-        {
-            subWrap.Children.Clear();
-            var list = subs.Where(s => s.TypeId == selType).ToList();
-            if (list.Count == 0) { subWrap.Children.Add(Ui.Text(Ar ? "مفيش تصنيفات فرعية" : "No subcategories", 11, Ui.Dim)); return; }
-            AddChoice(subWrap, Ar ? "بدون" : "None", selSub == 0, () => { selSub = 0; PaintSubs(); });
-            foreach (var s in list)
-            {
-                int id = s.Id;
-                AddChoice(subWrap, s.Name, id == selSub, () => { selSub = id; PaintSubs(); });
-            }
-        }
-        void PaintTypes()
-        {
-            typeWrap.Children.Clear();
-            if (types.Count == 0) { typeWrap.Children.Add(Ui.Text(Ar ? "ضيف نوع بلوك الأول" : "Add a block type first", 12, Ui.Hex("#E5484D"))); return; }
-            foreach (var t in types)
-            {
-                int id = t.Id;
-                AddChoice(typeWrap, Ui.TypeName(t.Name), id == selType, () => { selType = id; selSub = 0; PaintTypes(); PaintSubs(); }, t.Color);
-            }
-        }
-        var h1 = Ui.Text(Ar ? "التصنيف" : "Category", 12, Ui.Dim); h1.Margin = new Thickness(3, 8, 3, 4); root.Children.Add(h1);
-        root.Children.Add(typeWrap);
-        var h2 = Ui.Text(Ar ? "تصنيف فرعي" : "Subcategory", 12, Ui.Dim); h2.Margin = new Thickness(3, 6, 3, 4); root.Children.Add(h2);
-        root.Children.Add(subWrap);
-        PaintTypes(); PaintSubs();
-        return (root, () => selType, () => selSub);
-    }
+    (StackPanel ui, Func<int> typeId, Func<int> subId) BlockPicker() => BlockFormUi.Picker(Ar);
 
     TextBox Memo(string label)
     {
@@ -873,36 +825,34 @@ public class TopPopup : Window
         BlocksChanged();
     }
 
-    void StartNowForm()
+    async void OpenStartNowPopup()
     {
+        if (overlayOpen) return;
+        overlayOpen = true;
         form.Children.Clear();
-        var pick = BlockPicker();
-        form.Children.Add(pick.ui);
-        var name = Field(Ar ? "الاسم (اختياري)" : "Name (optional)", "");
-        var notes = Memo(Ar ? "ملاحظات (اختياري)" : "Notes (optional)");
-        var err = Ui.Text("", 12, Ui.Hex("#E5484D")); err.Margin = new Thickness(3, 2, 3, 4); form.Children.Add(err);
-        var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
-        row.Children.Add(Ui.Btn(Ui.Play, Ar ? "ابدأ دلوقتي" : "Start now", () =>
+        HideIsland(animate: false);
+        foreach (var h in handles.Values) h.Place(0, 0, 0, false);
+        bool created = false;
+        try
         {
-            int typeId = pick.typeId();
-            if (typeId == 0) { err.Text = Ar ? "ضيف نوع بلوك الأول" : "Add a block type first"; return; }
-            var now = DateTime.Now; int start = now.Hour * 60 + now.Minute;
-            var b = new Block
-            {
-                TypeId = typeId, Title = name.Text.Trim(), Notes = notes.Text.Trim(),
-                Date = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                StartMin = start, EndMin = Math.Min(1440, start + 1), Status = "Doing", Live = true
-            };
-            using (var db = new AppDb())
-            {
-                int sub = pick.subId();
-                b.SubId = db.BlockSubcategories.Any(s => s.Id == sub && s.TypeId == typeId) ? sub : 0;
-                db.Blocks.Add(b); db.SaveChanges();
-            }
-            form.Children.Clear(); BlocksChanged();
-        }, Ui.AccentHex));
-        row.Children.Add(Ui.Btn("\uE711", Ar ? "إلغاء" : "Cancel", () => form.Children.Clear()));
-        form.Children.Add(row);
+            // Let the island disappear before taking the blurred desktop snapshot.
+            await Task.Delay(60);
+            var dlg = new StartNowWindow();
+            dlg.ShowDialog();
+            created = dlg.Created;
+        }
+        catch (Exception ex) { App.Log(ex); }
+        finally
+        {
+            overlayOpen = false;
+            form.Children.Clear();
+            if (IsVisible) HideIsland(animate: false);
+            builtKey = "";
+            Refresh();
+            if (created && Application.Current.MainWindow is MainWindow mw) mw.ReloadBlocks();
+            left = DateTime.Now;
+            ShowIsland();
+        }
     }
 
     void LaterBlockForm()
