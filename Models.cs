@@ -12,7 +12,7 @@ public class BlockSubcategory { public int Id { get; set; } public int TypeId { 
 public class Block { public int Id { get; set; } public int TypeId { get; set; } public int SubId { get; set; } public string Title { get; set; } = ""; public string Date { get; set; } = ""; public int StartMin { get; set; } public int EndMin { get; set; } public string Notes { get; set; } = ""; public string Status { get; set; } = "Planned"; public bool Live { get; set; } }
 
 // Quick notes (the notes page + the island's swipe-up composer). Body may be plain text or sanitized HTML.
-public class Note { public int Id { get; set; } public string Title { get; set; } = ""; public string Body { get; set; } = ""; public long CreatedAt { get; set; } public long UpdatedAt { get; set; } public bool Pinned { get; set; } public bool Island { get; set; } }
+public class Note { public int Id { get; set; } public string Title { get; set; } = ""; public string Body { get; set; } = ""; public string Color { get; set; } = ""; public long CreatedAt { get; set; } public long UpdatedAt { get; set; } public bool Pinned { get; set; } public bool Island { get; set; } }
 
 public class AppDb : DbContext
 {
@@ -42,8 +42,9 @@ public class AppDb : DbContext
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS TimerLogs (Id INTEGER PRIMARY KEY AUTOINCREMENT, TimerId INTEGER NOT NULL, Action TEXT NOT NULL, At INTEGER NOT NULL, RemainingSec INTEGER NOT NULL)");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Reminders (Id INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT NOT NULL, DueAt INTEGER NOT NULL, Status TEXT NOT NULL)");
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Reminders ADD COLUMN Kind TEXT NOT NULL DEFAULT 'Normal'"); } catch { }
-        db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Notes (Id INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT NOT NULL, Body TEXT NOT NULL, CreatedAt INTEGER NOT NULL, UpdatedAt INTEGER NOT NULL, Pinned INTEGER NOT NULL DEFAULT 0, Island INTEGER NOT NULL DEFAULT 0)");
+        db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Notes (Id INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT NOT NULL, Body TEXT NOT NULL, Color TEXT NOT NULL DEFAULT '', CreatedAt INTEGER NOT NULL, UpdatedAt INTEGER NOT NULL, Pinned INTEGER NOT NULL DEFAULT 0, Island INTEGER NOT NULL DEFAULT 0)");
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Notes ADD COLUMN Island INTEGER NOT NULL DEFAULT 0"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Notes ADD COLUMN Color TEXT NOT NULL DEFAULT ''"); } catch { }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE BlockTypes ADD COLUMN Icon TEXT NOT NULL DEFAULT 'calendar-clock'"); } catch { }
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS BlockSubcategories (Id INTEGER PRIMARY KEY AUTOINCREMENT, TypeId INTEGER NOT NULL, Name TEXT NOT NULL)");
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Blocks ADD COLUMN SubId INTEGER NOT NULL DEFAULT 0"); } catch { }

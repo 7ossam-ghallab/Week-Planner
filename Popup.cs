@@ -572,13 +572,21 @@ public class TopPopup : Window
                 var group = new StackPanel();
                 for (int i = 0; i < notes.Count; i++)
                 {
-                    if (i > 0) group.Children.Add(new Border { Height = 1, Background = Ui.Edge, Margin = new Thickness(0, 8, 0, 8) });
                     var n = notes[i];
+                    var noteHex = NotesService.CleanColor(n.Color);
+                    var noteColor = Ui.Hex(noteHex == "" ? Ui.AccentHex : noteHex);
+                    var tint = Color.FromArgb(42, noteColor.Color.R, noteColor.Color.G, noteColor.Color.B);
                     var p = new StackPanel();
                     p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(n.Title) ? (Ar ? "ملاحظة" : "Note") : n.Title, 16, Ui.Fg, true));
                     var snip = Snippet(n.Body);
                     if (snip != "") p.Children.Add(Ui.Text(snip, 12, Ui.Dim));
-                    var item = new Border { Child = p, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+                    var item = new Border
+                    {
+                        Child = p, Background = new SolidColorBrush(tint), BorderBrush = noteColor,
+                        BorderThickness = new Thickness(Ar ? 1 : 5, 1, Ar ? 5 : 1, 1),
+                        CornerRadius = new CornerRadius(Math.Max(0, Math.Round(Ui.R * 0.65))),
+                        Padding = new Thickness(12, 7, 12, 8), Margin = new Thickness(0, i == 0 ? 0 : 8, 0, 0), Cursor = Cursors.Hand
+                    };
                     item.MouseLeftButtonUp += (_, _) => OpenNotesPage();
                     group.Children.Add(item);
                 }
@@ -968,6 +976,27 @@ public class TopPopup : Window
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         form.Children.Add(body);
+        string pickedColor = NotesService.Palette[0];
+        var colorLabel = Ui.Text(Ar ? "اللون" : "Color", 12, Ui.Dim); colorLabel.Margin = new Thickness(3, 8, 3, 4); form.Children.Add(colorLabel);
+        var swatches = new UniformGrid { Columns = NotesService.Palette.Length, Margin = new Thickness(3, 0, 3, 4) };
+        void DrawSwatches()
+        {
+            swatches.Children.Clear();
+            foreach (var hex in NotesService.Palette)
+            {
+                var sw = new Border
+                {
+                    Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Ui.Hex(hex),
+                    BorderBrush = hex == pickedColor ? Ui.Fg : Brushes.Transparent, BorderThickness = new Thickness(2),
+                    Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = hex
+                };
+                var picked = hex;
+                sw.MouseLeftButtonUp += (_, _) => { pickedColor = picked; DrawSwatches(); };
+                swatches.Children.Add(sw);
+            }
+        }
+        DrawSwatches();
+        form.Children.Add(swatches);
         var status = Ui.Text("", 12, Ui.Hex("#30A46C")); status.Margin = new Thickness(3, 2, 3, 0); status.Visibility = Visibility.Collapsed;
         form.Children.Add(status);
         form.Children.Add(Ui.Btn(Ui.Check, Ar ? "احفظ الملاحظة" : "Save note", () =>
@@ -976,8 +1005,8 @@ public class TopPopup : Window
             if (t == "" && text == "") { body.Focus(); return; }
             if (t == "") t = text.Split('\n')[0].Trim();
             if (t.Length > 80) t = t[..80];
-            NotesService.Add(t, text);
-            title.Text = ""; body.Text = "";
+            NotesService.Add(t, text, pickedColor);
+            title.Text = ""; body.Text = ""; pickedColor = NotesService.Palette[0]; DrawSwatches();
             status.Text = Ar ? "تم حفظ الملاحظة ✓" : "Note saved ✓";
             status.Visibility = Visibility.Visible;
         }, Ui.AccentHex));

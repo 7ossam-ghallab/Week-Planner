@@ -1,5 +1,23 @@
 // ---- Notes page: quick composer + searchable cards + rich-text editor ----
 let notes = [], noteQuery = '', noteEditId = 0, noteCtx = null, noteRte = null;
+const NOTE_COLORS = ['#5B8DEF', '#8B5CF6', '#EC4899', '#EF4444', '#F59E0B', '#22C55E', '#14B8A6', '#64748B'];
+const DEFAULT_NOTE_COLOR = NOTE_COLORS[0];
+let noteComposerColor = DEFAULT_NOTE_COLOR, noteEdColor = DEFAULT_NOTE_COLOR;
+const noteColorHex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c.toUpperCase() : '';
+function drawNoteSwatches(host, selected){
+  if (!host) return;
+  host.innerHTML = NOTE_COLORS.map(c => `<button type="button" class="sw note-sw${c === selected ? ' on' : ''}" data-color="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`).join('');
+}
+function bindNoteSwatches(id, pick){
+  const host = $(id); if (!host) return;
+  host.addEventListener('click', e => {
+    const b = e.target.closest('[data-color]'); if (!b) return;
+    pick(b.dataset.color);
+  });
+}
+bindNoteSwatches('noteColors', c => { noteComposerColor = c; drawNoteSwatches($('noteColors'), c); });
+bindNoteSwatches('noteEdColors', c => { noteEdColor = c; drawNoteSwatches($('noteEdColors'), c); });
+drawNoteSwatches($('noteColors'), noteComposerColor);
 
 function openNotes(){
   applyStatic();
@@ -36,10 +54,12 @@ function drawNotesPage(){
   list.innerHTML = notes.map(n => {
     const body = noteText(n.body);
     const snippet = body ? (body.length > 230 ? body.slice(0, 230) + '…' : body) : t('noNotes');
-    return `<article class="note-card ${n.pinned ? 'pinned' : ''} ${n.island ? 'in-island' : ''}" data-id="${n.id}">
+    const color = noteColorHex(n.color);
+    const colorStyle = color ? ` style="--note-color:${color}"` : '';
+    return `<article class="note-card ${n.pinned ? 'pinned' : ''} ${n.island ? 'in-island' : ''}" data-id="${n.id}"${colorStyle}>
       <div class="note-card-h"><h4>${esc(n.title || t('untitledNote'))}</h4>
         <button type="button" data-act="island" class="${n.island ? 'on' : ''}" title="${t('noteIsland')}">${ic('sparkles')}</button>
-        <button type="button" data-act="pin" title="${n.pinned ? t('noteUnpin') : t('notePin')}">${ic(n.pinned ? 'sticky-note' : 'pin')}</button></div>
+        <button type="button" data-act="pin" class="${n.pinned ? 'on' : ''}" title="${n.pinned ? t('noteUnpin') : t('notePin')}">${ic(n.pinned ? 'sticky-note' : 'pin')}</button></div>
       <p>${esc(snippet)}</p>
       <footer><span class="note-date">${n.pinned ? ic('sticky-note') + ' ' + t('pinned') + ' · ' : ''}${noteDate(n)}</span>
         <div class="note-actions"><button type="button" data-act="edit" title="${t('edit')}">${ic('pencil')}</button>
@@ -55,6 +75,8 @@ function noteSetMode(edit){
 
 function noteOpenView(n){
   noteCtx = n; noteEditId = 0;
+  const color = noteColorHex(n.color);
+  if (color) $('noteDlg').style.setProperty('--note-color', color); else $('noteDlg').style.removeProperty('--note-color');
   $('noteVIcon').innerHTML = ic('sticky-note');
   $('noteVTitle').textContent = n.title || t('untitledNote');
   const meta = [`<span class="nv-chip">${ic('clock')}${t('updated')} ${noteDate(n)}</span>`];
@@ -74,6 +96,8 @@ function noteOpenView(n){
 function noteOpenEditor(n){
   noteCtx = n; noteEditId = n.id;
   $('noteEdTitle').value = n.title || '';
+  noteEdColor = noteColorHex(n.color) || DEFAULT_NOTE_COLOR;
+  drawNoteSwatches($('noteEdColors'), noteEdColor);
   noteRte ??= makeRte($('noteEdRte'));
   noteRte.repaint(); noteRte.set(n.body || '');
   $('noteEdDel').style.display = '';
@@ -100,12 +124,13 @@ $('noteSave').onclick = async () => {
   if (!titleRaw && !bodyRaw) return toast('noteEmpty');
   const title = titleRaw || bodyRaw.split(/\r?\n/)[0].slice(0, 80);
   // Stored as plain text: noteToHtml() escapes it and keeps line breaks when rendering.
-  await call('addNote', { title, body: bodyRaw });
+  await call('addNote', { title, body: bodyRaw, color: noteComposerColor });
   $('noteTitle').value = ''; $('noteBody').value = '';
+  noteComposerColor = DEFAULT_NOTE_COLOR; drawNoteSwatches($('noteColors'), noteComposerColor);
   $('noteComposer').classList.add('hidden');
   await loadNotes(); toast('noteSaved');
 };
-$('noteClear').onclick = () => { $('noteTitle').value = ''; $('noteBody').value = ''; $('noteComposer').classList.add('hidden'); };
+$('noteClear').onclick = () => { $('noteTitle').value = ''; $('noteBody').value = ''; noteComposerColor = DEFAULT_NOTE_COLOR; drawNoteSwatches($('noteColors'), noteComposerColor); $('noteComposer').classList.add('hidden'); };
 $('noteNew').onclick = () => { $('noteComposer').classList.toggle('hidden'); if (!$('noteComposer').classList.contains('hidden')) $('noteTitle').focus(); };
 let noteSearchTimer;
 $('noteSearch').addEventListener('input', () => {
@@ -124,7 +149,7 @@ $('noteDlg').addEventListener('close', () => { noteEditId = 0; noteCtx = null; }
 $('noteEdCancel').onclick = () => { if (noteCtx) noteOpenView(noteCtx); else $('noteDlg').close(); };
 $('noteEdSave').onclick = async () => {
   if (!noteEditId) return;
-  await call('updateNote', { id: noteEditId, title: $('noteEdTitle').value.trim() || t('untitledNote'), body: noteRte ? noteRte.get() : '' });
+  await call('updateNote', { id: noteEditId, title: $('noteEdTitle').value.trim() || t('untitledNote'), body: noteRte ? noteRte.get() : '', color: noteEdColor });
   $('noteDlg').close(); await loadNotes(); toast('noteSaved');
 };
 $('noteEdDel').onclick = async () => {

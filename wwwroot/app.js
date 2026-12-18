@@ -67,7 +67,7 @@ Object.assign(I18N.ar, {
   stRangeWeek:'الأسبوع الحالي', stRangeMonth:'الشهر الحالي', stRangeCustom:'فترة مخصصة', stPlannedVsDone:'مخطط / مكتمل', stOfTotal:'من الإجمالي',
   noteNew:'ملاحظة جديدة', noteTitlePh:'عنوان الملاحظة', noteBodyPh:'اكتب ملاحظتك هنا…', noteSearchPh:'ابحث في الملاحظات…', noteSaved:'تم حفظ الملاحظة',
   noteEdit:'تعديل الملاحظة', noteBody:'الملاحظة', noteEmpty:'اكتب حاجة الأول', noteNoResults:'مفيش ملاحظات مطابقة', noteCount:'ملاحظات',
-  untitledNote:'ملاحظة بدون عنوان', notePin:'تثبيت', noteUnpin:'إلغاء التثبيت', noteIsland:'إظهار في الجزيرة العلوية', islandFull:'الجزيرة العلوية تستوعب ٣ ملاحظات كحد أقصى', noteDeleteAsk:'تمسح الملاحظة دي؟', pinned:'مثبتة', updated:'آخر تعديل',
+  untitledNote:'ملاحظة بدون عنوان', notePin:'تثبيت', noteUnpin:'إلغاء التثبيت', noteIsland:'إظهار في الجزيرة العلوية', islandFull:'الجزيرة العلوية تستوعب ٣ ملاحظات كحد أقصى', noteDeleteAsk:'تمسح الملاحظة دي؟', pinned:'مثبتة', updated:'آخر تعديل', noteColor:'اللون',
   alarmTest:'جرّب المنبه', timerAlarm:'منبه التايمر', reminderAlarm:'منبه التذكير', alarmHint:'التايمر والتذكيرات بتفتح منبه كامل بصوت متكرر وإطار بينور.'
 });
 Object.assign(I18N.en, {
@@ -80,7 +80,7 @@ Object.assign(I18N.en, {
   stRangeWeek:'This week', stRangeMonth:'This month', stRangeCustom:'Custom range', stPlannedVsDone:'Planned / done', stOfTotal:'of total',
   noteNew:'New note', noteTitlePh:'Note title', noteBodyPh:'Write your note here…', noteSearchPh:'Search notes…', noteSaved:'Note saved',
   noteEdit:'Edit note', noteBody:'Note', noteEmpty:'Write something first', noteNoResults:'No matching notes', noteCount:'notes',
-  untitledNote:'Untitled note', notePin:'Pin', noteUnpin:'Unpin', noteIsland:'Show in top island', islandFull:'The top island holds up to 3 notes', noteDeleteAsk:'Delete this note?', pinned:'Pinned', updated:'Updated',
+  untitledNote:'Untitled note', notePin:'Pin', noteUnpin:'Unpin', noteIsland:'Show in top island', islandFull:'The top island holds up to 3 notes', noteDeleteAsk:'Delete this note?', pinned:'Pinned', updated:'Updated', noteColor:'Color',
   alarmTest:'Test alarm', timerAlarm:'Timer alarm', reminderAlarm:'Reminder alarm', alarmHint:'Timers and reminders open a full alarm with a looping sound and a flashing frame.'
 });
 const T = () => I18N[S.lang], t = k => T()[k] ?? k;
