@@ -26,9 +26,10 @@ Dummy data, Space theme.
 
 ## Features
 
-- **Planning** — week / month / year views, color-coded time blocks with subcategories and notes; blocks switch to **In progress** when their time starts, and when the time is up a prompt lets you extend the time, keep it as done, or cancel it
+- **Planning** — week / month / year views, nameable color-coded time blocks with subcategories and notes; blocks switch to **In progress** when their time starts, and when the time is up a prompt lets you extend the time, keep it as done, or cancel it. Hold **Shift** and drag a block to drop a copy at another time or day
+- **Dynamic Island** — the island's empty **Now** section offers **Start now** (creates an open-ended block that keeps expanding with the clock until finished; the next scheduled block automatically closes it and takes over as **In progress**) and **Add later** (schedules a regular block for later), plus timer, reminder, fast-reminder and note buttons
 - **Timers & reminders** — full-screen alarm windows with looping sound, snooze and stop; edit any timer/reminder name and time; quick controls from the top Dynamic Island (hover handle, swipe up for a quick note)
-- **Notes** — rich-text editor, search, pinning; quick-add via the island
+- **Notes** — rich-text editor, search, pinning, and a polished read-only view when opening a note before editing; quick-add via the island
 - **Statistics** — weekly/monthly/custom ranges, interactive charts, completion breakdowns, plus per-day totals in the calendar
 - **Appearance** — Dark, Light, and Space (black sky with drifting stars and shooting stars) themes; accent colors, corner roundness, 12/24-hour clock; full Arabic RTL and English LTR layouts
 

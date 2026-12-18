@@ -35,10 +35,10 @@ const I18N = {
 Object.assign(I18N.ar, { islandWord:'جزيرة', islandNamePh:'اسم الجزيرة (اختياري)', islandSections:'الأقسام', islandButtons:'الأزرار', btnTimerL:'زر التايمر', btnReminderL:'زر التذكير', btnFastL:'زر السريع', btnNoteL:'زر الملاحظة', islandNew:'جزيرة جديدة' });
 Object.assign(I18N.en, { islandWord:'Island', islandNamePh:'Island name (optional)', islandSections:'Sections', islandButtons:'Buttons', btnTimerL:'Timer button', btnReminderL:'Reminder button', btnFastL:'Fast button', btnNoteL:'Note button', islandNew:'New island' });
 const EN_TYPES = { 'دراسة':'Study', 'شغل':'Work', 'رياضة':'Exercise', 'راحة':'Rest' };
-Object.assign(I18N.ar, { sound:'الصوت', balloon:'إشعار ويندوز كمان', testAlert:'جرّب التنبيه', noteTitle:'العنوان', editTimer:'تعديل التايمر', editReminder:'تعديل التذكير', timeFuture:'الوقت لازم يكون في المستقبل',
+Object.assign(I18N.ar, { sound:'الصوت', balloon:'إشعار ويندوز كمان', testAlert:'جرّب التنبيه', noteTitle:'العنوان', blkName:'الاسم', editTimer:'تعديل التايمر', editReminder:'تعديل التذكير', timeFuture:'الوقت لازم يكون في المستقبل',
   blkEdit:'تفاصيل البلوك', blkType:'النوع', blkSub:'تصنيف فرعي', subNone:'بدون تصنيف فرعي', tpSubs:'تصنيفات فرعية', addSub:'ضيف', subNamePh:'اسم التصنيف الفرعي…', subSaveFirst:'احفظ النوع الأول وبعدين ضيف التصنيفات الفرعية.', subUsed:'التصنيف الفرعي ده مستخدم في بلوكس، انقلها الأول', blkStatus:'الحالة', blkStart:'من', blkEnd:'إلى', blkNotes:'ملاحظات', stPlanned:'مخطط', stDoing:'شغّال', stDone:'خلص', stCancelled:'اتلغى',
   undone:'تم التراجع', redone:'تمت الإعادة', timeBad:'النهاية لازم تكون بعد البداية', sBlocks:'البلوكس', sDone:'خلصت', sUpcoming:'الجاي', sNext:'الأقرب', blkWord:'بلوك', noteIcon:'فيه ملاحظات' });
-Object.assign(I18N.en, { sound:'Sound', balloon:'Also Windows notification', testAlert:'Test alert', noteTitle:'Title', editTimer:'Edit timer', editReminder:'Edit reminder', timeFuture:'Time must be in the future',
+Object.assign(I18N.en, { sound:'Sound', balloon:'Also Windows notification', testAlert:'Test alert', noteTitle:'Title', blkName:'Name', editTimer:'Edit timer', editReminder:'Edit reminder', timeFuture:'Time must be in the future',
   blkEdit:'Block details', blkType:'Type', blkSub:'Subcategory', subNone:'None', tpSubs:'Subcategories', addSub:'Add', subNamePh:'Subcategory name…', subSaveFirst:'Save the type first, then add subcategories.', subUsed:'This subcategory is used by blocks. Move them first', blkStatus:'Status', blkStart:'From', blkEnd:'To', blkNotes:'Notes', stPlanned:'Planned', stDoing:'In progress', stDone:'Done', stCancelled:'Cancelled',
   undone:'Undone', redone:'Redone', timeBad:'End must be after start', sBlocks:'Blocks', sDone:'done', sUpcoming:'Upcoming', sNext:'Next', blkWord:'blocks', noteIcon:'Has notes' });
 Object.assign(I18N.ar, { previewIsland:'جرّب الجزيرة الآن', cont:'كمّل', sq:'حادة', sizeXL:'كبير جدًا', cData:'البيانات', cIsland:'الجزيرة العلوية', cAlerts:'التنبيهات',
@@ -90,7 +90,8 @@ const tname = tp => esc((S.lang === 'en' && EN_TYPES[tp.name]) || tp.name);
 // Subcategories of a type, and a block's subcategory name ('' when none).
 const subsOf = typeId => subs.filter(s => s.typeId === typeId);
 const subNameOf = b => { const s = b?.subId ? subs.find(x => x.id === b.subId) : null; return s && s.typeId === b.typeId ? esc(s.name) : ''; };
-const blkLabel = b => { const sn = subNameOf(b); return tname(tmap[b.typeId] || { name: '?' }) + (sn ? ' · ' + sn : ''); };
+const blkTypeLabel = b => { const sn = subNameOf(b); return tname(tmap[b.typeId] || { name: '?' }) + (sn ? ' · ' + sn : ''); };
+const blkLabel = b => b.title ? esc(b.title) : blkTypeLabel(b);
 // Dynamic Islands: a list of independent profiles. Older saved settings (flat island*
 // keys, no list) migrate to a single profile built from those keys.
 function islandProfileFromLegacy(s){
@@ -341,13 +342,15 @@ function blockHtml(b){
   const widthPx = (b.endMin - b.startMin) / 60 * HOUR_PX;
   let blkTip = '';
   if (widthPx < 170) {
-    const lines = [blkLabel(b), new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)),
-      `${fmt(b.startMin)} – ${fmt(b.endMin)} · ${hrs(b.endMin - b.startMin)} ${t('h')}`, t('st' + st)];
+    const lines = [blkLabel(b)];
+    if (b.title) lines.push(blkTypeLabel(b));
+    lines.push(new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)),
+      `${fmt(b.startMin)} – ${fmt(b.endMin)} · ${hrs(b.endMin - b.startMin)} ${t('h')}`, t('st' + st));
     if (b.notes) { const d = document.createElement('div'); d.innerHTML = noteToHtml(b.notes); const snip = d.textContent.replace(/\s+/g, ' ').trim();
       if (snip) lines.push(snip.length > 90 ? snip.slice(0, 90) + '…' : snip); }
     blkTip = ` data-tip="${esc(lines.join('\n'))}"`;
   }
-  return `<div class="block ${st}" data-id="${b.id}"${blkTip} style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${widthPx}px;background:var(--block-color)">
+  return `<div class="block ${st}${b.live ? ' Live' : ''}" data-id="${b.id}"${blkTip} style="--block-color:${tp.color};left:${px(b.startMin)}px;width:${widthPx}px;background:var(--block-color)">
     <i class="h l" data-h="l"></i><span class="n">${icon}<span class="block-type-icon">${ic(tp.icon || 'calendar-clock')}</span>${blkLabel(b)}${b.notes ? ` <span class="note" title="${t('noteIcon')}">${ic('sticky-note')}</span>` : ''}</span><small>${fmt(b.startMin)} – ${fmt(b.endMin)}</small><i class="h r" data-h="r"></i>
     <button class="del" title="${t('del')}">${ic('x')}</button><button class="done" title="${t('stDone')}">${ic('check')}</button></div>`;
 }
@@ -731,7 +734,7 @@ function showBlkView(b){
   const tp = tmap[b.typeId], st = b.status || 'Planned';
   const notes = noteToHtml(b.notes), cell = (k, v) => `<div class="bv-cell"><small>${t(k)}</small><b>${v}</b></div>`;
   const pill = { Doing: 'Running', Done: 'Done' }[st] || '';
-  $('blkView').innerHTML = `<div class="bv-type"><div class="bv-dot" style="background:${tp.color}">${ic(tp.icon || 'calendar-clock')}</div><div><div class="bv-name">${blkLabel(b)}</div><span class="pill ${pill}">${t('st' + st)}</span></div></div>`
+  $('blkView').innerHTML = `<div class="bv-type"><div class="bv-dot" style="background:${tp.color}">${ic(tp.icon || 'calendar-clock')}</div><div><div class="bv-name">${blkLabel(b)}</div>${b.title ? `<div class="bv-cat">${blkTypeLabel(b)}</div>` : ''}<span class="pill ${pill}">${t('st' + st)}</span></div></div>`
     + `<div class="bv-meta">${cell('blkDate', new Intl.DateTimeFormat(loc(), { weekday: 'long', day: 'numeric', month: 'long' }).format(parseIso(b.date)))}${cell('blkLen', `${hrs(b.endMin - b.startMin)} ${t('h')}`)}${cell('blkStart', fmt(b.startMin))}${cell('blkEnd', fmt(b.endMin))}</div>`
     + `<h4>${t('blkNotes')}</h4><div class="notes${notes ? '' : ' empty'}" dir="auto">${notes || t('noNotes')}</div>`;
 }
@@ -750,6 +753,7 @@ function fillBlkSubs(subId){
 $('blkType').addEventListener('change', () => fillBlkSubs(0));
 function editBlk(){
   const b = blkCtx;
+  $('blkTitle').value = b.title || '';
   $('blkType').innerHTML = types.map(x => `<option value="${x.id}">${tname(x)}</option>`).join(''); $('blkType').value = b.typeId; fillBlkSubs(b.subId || 0);
   $('blkStatus').innerHTML = ['Planned', 'Doing', 'Done', 'Cancelled'].map(s => `<option value="${s}">${t('st' + s)}</option>`).join(''); $('blkStatus').value = b.status || 'Planned';
   $('blkStart').value = hhmm(b.startMin); $('blkEnd').value = hhmm(Math.min(b.endMin, 1439));
@@ -766,7 +770,7 @@ $('blkSave').onclick = async () => {
   if (isNaN(s) || isNaN(e) || e - s < MIN_LEN) return toast('timeBad');
   if (overlaps(b.date, s, e, b.id)) return toast('clash2');
   const before = snapshot(b.id);
-  await call('updateBlock', { id: b.id, date: b.date, startMin: s, endMin: e, typeId: +$('blkType').value, subId: +$('blkSub').value, status: $('blkStatus').value, notes: blkRte.get() });
+  await call('updateBlock', { id: b.id, date: b.date, startMin: s, endMin: e, title: $('blkTitle').value.trim(), typeId: +$('blkType').value, subId: +$('blkSub').value, status: $('blkStatus').value, notes: blkRte.get(), live: false });
   await load(); record(b.id, before, snapshot(b.id));
   const nb = blocks.find(x => x.id === b.id); if (!nb) return $('blkDlg').close();
   blkCtx = nb; showBlkView(nb); setBlkMode(false);

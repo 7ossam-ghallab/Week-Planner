@@ -131,24 +131,55 @@ public partial class MainWindow : Window
         }
     }
     void Push() => Web.CoreWebView2?.PostWebMessageAsJson("{\"push\":\"reload\"}");
+    public void ReloadBlocks() => Push();
 
     // Block automation: a Planned block becomes Doing when its time starts. When a Doing
     // block reaches its end time, ask whether to extend it, keep it as finished, or cancel it.
+    // "Live" blocks started from the island grow with the current time until finished, and
+    // are closed automatically as soon as the next scheduled block starts.
     void Tick()
     {
         using var db = new AppDb();
         var now = DateTime.Now;
         var today = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         int nm = now.Hour * 60 + now.Minute;
-        var starting = db.Blocks.Where(b => b.Date == today && b.Status == "Planned" && b.StartMin <= nm && b.EndMin > nm).ToList();
         bool changed = false;
-        foreach (var b in starting) { b.Status = "Doing"; changed = true; }
+
+        // Close any live block left open from a previous day.
+        foreach (var old in db.Blocks.Where(b => b.Live && b.Status == "Doing" && b.Date != today).ToList())
+        {
+            old.Live = false; old.Status = "Done";
+            if (string.CompareOrdinal(old.Date, today) < 0) old.EndMin = 1440;
+            changed = true;
+        }
+
+        var starting = db.Blocks.Where(b => b.Date == today && b.Status == "Planned" && b.StartMin <= nm && b.EndMin > nm)
+            .OrderBy(b => b.StartMin).ToList();
+        foreach (var s in starting)
+        {
+            // A new scheduled block closes the live block being worked on, right where the new one starts.
+            foreach (var lb in db.Blocks.Where(b => b.Live && b.Status == "Doing" && b.Date == today && b.Id != s.Id).ToList())
+            {
+                if (lb.StartMin > s.StartMin) continue;
+                lb.Live = false; lb.Status = "Done";
+                lb.EndMin = Math.Min(1440, Math.Max(lb.StartMin + 1, Math.Min(s.StartMin, nm)));
+                changed = true;
+            }
+            s.Status = "Doing"; changed = true;
+        }
+
+        // Live blocks keep expanding with the clock until they are finished or displaced.
+        foreach (var lb in db.Blocks.Where(b => b.Live && b.Status == "Doing" && b.Date == today).ToList())
+        {
+            int target = Math.Min(1440, Math.Max(lb.StartMin + 1, nm));
+            if (lb.EndMin != target) { lb.EndMin = target; changed = true; }
+        }
         if (changed) db.SaveChanges();
 
         // Include yesterday so a block ending at 24:00 still prompts just after midnight.
         var since = now.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var ended = db.Blocks.AsNoTracking().Where(b => b.Date.CompareTo(since) >= 0 && b.Status == "Doing")
-            .ToList().Where(b => DateTime.ParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddMinutes(b.EndMin) <= now)
+            .ToList().Where(b => !b.Live && DateTime.ParseExact(b.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture).AddMinutes(b.EndMin) <= now)
             .OrderBy(b => b.Date).ThenBy(b => b.EndMin).ToList();
         if (changed) Push();
         foreach (var b in ended) AskBlockEnd(b);
@@ -318,7 +349,7 @@ public partial class MainWindow : Window
         if (src == null) return false;
         var b = new Block
         {
-            TypeId = src.TypeId, SubId = ValidSub(db, src.SubId, src.TypeId),
+            TypeId = src.TypeId, SubId = ValidSub(db, src.SubId, src.TypeId), Title = src.Title,
             Date = d.GetProperty("date").GetString()!, StartMin = d.GetProperty("startMin").GetInt32(), EndMin = d.GetProperty("endMin").GetInt32(),
             Notes = src.Notes, Status = "Planned"
         };
@@ -338,8 +369,10 @@ public partial class MainWindow : Window
         b.EndMin = d.GetProperty("endMin").GetInt32();
         if (d.TryGetProperty("typeId", out var ti)) b.TypeId = ti.GetInt32();
         if (d.TryGetProperty("subId", out var sb)) b.SubId = ValidSub(db, sb.GetInt32(), b.TypeId);
+        if (d.TryGetProperty("title", out var tt)) b.Title = tt.GetString() ?? "";
         if (d.TryGetProperty("status", out var st)) b.Status = st.GetString() ?? "Planned";
         if (d.TryGetProperty("notes", out var nt)) b.Notes = nt.GetString() ?? "";
+        b.Live = d.TryGetProperty("live", out var lv) && lv.ValueKind == JsonValueKind.True;
         db.SaveChanges();
         if (b.Status == "Done" && oldStatus != "Done") Toasts.Show(AppSettings.Lang() == "ar" ? "برافو، خلصت المهمة" : "Nice, task done", Ui.TypeName(db.BlockTypes.Find(b.TypeId)?.Name ?? ""), seconds: 5);
         return true;
@@ -414,8 +447,10 @@ public partial class MainWindow : Window
         var bj = st.GetProperty("block");
         if (b == null) { b = new Block { Id = id }; db.Blocks.Add(b); }
         b.TypeId = bj.GetProperty("typeId").GetInt32(); b.SubId = ValidSub(db, bj.TryGetProperty("subId", out var sb) ? sb.GetInt32() : 0, b.TypeId); b.Date = bj.GetProperty("date").GetString()!;
+        b.Title = bj.TryGetProperty("title", out var bt) ? bt.GetString() ?? "" : "";
         b.StartMin = bj.GetProperty("startMin").GetInt32(); b.EndMin = bj.GetProperty("endMin").GetInt32();
         b.Notes = bj.GetProperty("notes").GetString() ?? ""; b.Status = bj.GetProperty("status").GetString() ?? "Planned";
+        b.Live = bj.TryGetProperty("live", out var bl) && bl.ValueKind == JsonValueKind.True;
         db.SaveChanges();
         return true;
     }

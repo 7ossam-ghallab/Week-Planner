@@ -512,24 +512,51 @@ public class TopPopup : Window
         using var db = new AppDb();
         var today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture); int nm = (int)DateTime.Now.TimeOfDay.TotalMinutes;
         var list = db.Blocks.Where(b => b.Date.CompareTo(today) >= 0 && b.Status != "Cancelled").ToList().OrderBy(b => b.Date).ThenBy(b => b.StartMin).ToList();
-        var cur = list.FirstOrDefault(b => b.Date == today && b.StartMin <= nm && b.EndMin > nm);
+        var cur = list.FirstOrDefault(b => b.Date == today && b.Status != "Done" && b.StartMin <= nm && (b.Live ? b.Status == "Doing" : b.EndMin > nm));
         var next = list.FirstOrDefault(b => b.Status != "Done" && (b.Date != today || b.StartMin > nm));
         info.Children.Clear();
-        void Section(Block? b, string head, string empty, string detail, double? progress)
+        void Section(Block? b, string head, string empty, string detail, double? progress, Action<StackPanel>? extra = null)
         {
             var type = b == null ? null : db.BlockTypes.Find(b.TypeId);
             var color = Ui.Hex(type?.Color ?? "#8A94A3");
             var p = new StackPanel();
             var subName = b == null || b.SubId == 0 ? null : db.BlockSubcategories.Find(b.SubId)?.Name;
-            p.Children.Add(Ui.Text(b == null ? empty : Ui.TypeName(type?.Name ?? "?") + (string.IsNullOrWhiteSpace(subName) ? "" : " · " + subName), 18, Ui.Fg, true));
-            if (b != null) p.Children.Add(Ui.Text(detail, 12, Ui.Dim));
+            var cat = b == null ? "" : Ui.TypeName(type?.Name ?? "?") + (string.IsNullOrWhiteSpace(subName) ? "" : " · " + subName);
+            if (b == null) p.Children.Add(Ui.Text(empty, 18, Ui.Fg, true));
+            else
+            {
+                p.Children.Add(Ui.Text(string.IsNullOrWhiteSpace(b.Title) ? cat : b.Title, 18, Ui.Fg, true));
+                if (!string.IsNullOrWhiteSpace(b.Title)) p.Children.Add(Ui.Text(cat, 11, Ui.Dim));
+                p.Children.Add(Ui.Text(detail, 12, Ui.Dim));
+            }
             if (progress != null) p.Children.Add(Ui.Bar(progress.Value, color));
+            extra?.Invoke(p);
             info.Children.Add(Ui.Section(head, color, p, Ar));
         }
         if (active.Now)
-            Section(cur, Ar ? "دلوقتي" : "Now", Ar ? "مفيش حاجة دلوقتي" : "Nothing right now",
-                cur == null ? "" : $"{Clock(cur.StartMin)} – {Clock(cur.EndMin)}  |  {(Ar ? "فاضل" : "left")} {Mins(cur.EndMin - nm)}",
-                cur == null ? null : (double)(nm - cur.StartMin) / (cur.EndMin - cur.StartMin));
+        {
+            string nowDetail = cur == null ? "" : cur.Live
+                ? $"{Clock(cur.StartMin)} – {(Ar ? "دلوقتي" : "now")}  |  {(Ar ? "شغال" : "running")} {Mins(Math.Max(0, nm - cur.StartMin))}"
+                : $"{Clock(cur.StartMin)} – {Clock(cur.EndMin)}  |  {(Ar ? "فاضل" : "left")} {Mins(cur.EndMin - nm)}";
+            Section(cur, Ar ? "دلوقتي" : "Now", Ar ? "مفيش حاجة دلوقتي" : "Nothing right now", nowDetail,
+                cur == null || cur.Live ? null : (double)(nm - cur.StartMin) / Math.Max(1, cur.EndMin - cur.StartMin),
+                p =>
+                {
+                    if (cur == null)
+                    {
+                        var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 8, 0, 0) };
+                        row.Children.Add(Ui.Btn(Ui.Play, Ar ? "ابدأ دلوقتي" : "Start now", StartNowForm, Ui.AccentHex));
+                        row.Children.Add(Ui.Btn(Ui.Calendar, Ar ? "بلوك بعدين" : "Add later", LaterBlockForm));
+                        p.Children.Add(row);
+                    }
+                    else if (cur.Live)
+                    {
+                        var row = new UniformGrid { Columns = 1, Margin = new Thickness(0, 8, 0, 0) };
+                        row.Children.Add(Ui.Btn(Ui.Check, Ar ? "خلّصت البلوك" : "Finish block", () => FinishLive(cur)));
+                        p.Children.Add(row);
+                    }
+                });
+        }
         if (active.Next)
             Section(next, Ar ? "الجاي" : "Next", Ar ? "مفيش بلوك جاي" : "No upcoming block",
                 next == null ? "" : next.Date == today ? $"{Clock(next.StartMin)}  |  {(Ar ? "كمان" : "in")} {Mins(next.StartMin - nm)}" : $"{next.Date}  |  {Clock(next.StartMin)}", null);
@@ -740,6 +767,190 @@ public class TopPopup : Window
             if (!int.TryParse(min.Text, out var n) || n <= 0 || n > 1440) { min.Focus(); min.SelectAll(); return; }
             form.Children.Clear(); TimeService.Remind(title.Text.Trim(), TimeService.Now + n * 60000L, true);
         }, Ui.AccentHex));
+    }
+
+    // ---- Quick block creation from the island's empty "Now" section ----
+    void AddChoice(Panel host, string text, bool selected, Action onClick, string? color = null)
+    {
+        Brush bg = Ui.Soft; Color c = Ui.AccentC; bool hasColor = false;
+        if (selected) { bg = Ui.Accent; }
+        if (color != null)
+        {
+            try
+            {
+                c = (Color)ColorConverter.ConvertFromString(color)!; hasColor = true;
+                if (selected) bg = new SolidColorBrush(c);
+            }
+            catch { }
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        if (hasColor && !selected)
+            row.Children.Add(new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(c), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(Ui.Text(text, 12, selected ? Ui.On(c) : Ui.Fg, selected));
+        var b = new Button
+        {
+            Content = row, Style = Ui.ButtonStyle, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 6, 6),
+            Background = bg, BorderBrush = selected ? Brushes.Transparent : Ui.Edge, BorderThickness = new Thickness(1)
+        };
+        b.Click += (_, _) => onClick();
+        host.Children.Add(b);
+    }
+
+    // Category + subcategory picker shared by the Start now and Add later forms.
+    (StackPanel ui, Func<int> typeId, Func<int> subId) BlockPicker()
+    {
+        using var db = new AppDb();
+        var types = db.BlockTypes.AsNoTracking().OrderBy(t => t.Id).ToList();
+        var subs = db.BlockSubcategories.AsNoTracking().ToList();
+        int selType = types.FirstOrDefault()?.Id ?? 0, selSub = 0;
+        var typeWrap = new WrapPanel();
+        var subWrap = new WrapPanel();
+        var root = new StackPanel();
+        void PaintSubs()
+        {
+            subWrap.Children.Clear();
+            var list = subs.Where(s => s.TypeId == selType).ToList();
+            if (list.Count == 0) { subWrap.Children.Add(Ui.Text(Ar ? "مفيش تصنيفات فرعية" : "No subcategories", 11, Ui.Dim)); return; }
+            AddChoice(subWrap, Ar ? "بدون" : "None", selSub == 0, () => { selSub = 0; PaintSubs(); });
+            foreach (var s in list)
+            {
+                int id = s.Id;
+                AddChoice(subWrap, s.Name, id == selSub, () => { selSub = id; PaintSubs(); });
+            }
+        }
+        void PaintTypes()
+        {
+            typeWrap.Children.Clear();
+            if (types.Count == 0) { typeWrap.Children.Add(Ui.Text(Ar ? "ضيف نوع بلوك الأول" : "Add a block type first", 12, Ui.Hex("#E5484D"))); return; }
+            foreach (var t in types)
+            {
+                int id = t.Id;
+                AddChoice(typeWrap, Ui.TypeName(t.Name), id == selType, () => { selType = id; selSub = 0; PaintTypes(); PaintSubs(); }, t.Color);
+            }
+        }
+        var h1 = Ui.Text(Ar ? "التصنيف" : "Category", 12, Ui.Dim); h1.Margin = new Thickness(3, 8, 3, 4); root.Children.Add(h1);
+        root.Children.Add(typeWrap);
+        var h2 = Ui.Text(Ar ? "تصنيف فرعي" : "Subcategory", 12, Ui.Dim); h2.Margin = new Thickness(3, 6, 3, 4); root.Children.Add(h2);
+        root.Children.Add(subWrap);
+        PaintTypes(); PaintSubs();
+        return (root, () => selType, () => selSub);
+    }
+
+    TextBox Memo(string label)
+    {
+        var l = Ui.Text(label, 12, Ui.Dim); l.Margin = new Thickness(3, 8, 3, 4); form.Children.Add(l);
+        var box = new TextBox
+        {
+            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 54, MaxHeight = 92,
+            Style = Ui.BoxStyle, Background = Ui.Soft, Foreground = Ui.Fg, CaretBrush = Ui.Fg,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        form.Children.Add(box); return box;
+    }
+
+    void BlocksChanged()
+    {
+        Refresh();
+        if (Application.Current.MainWindow is MainWindow mw) mw.ReloadBlocks();
+    }
+
+    void FinishLive(Block b)
+    {
+        using var db = new AppDb();
+        var blk = db.Blocks.Find(b.Id); if (blk == null) return;
+        var now = DateTime.Now; int nm = now.Hour * 60 + now.Minute;
+        blk.Live = false; blk.Status = "Done";
+        blk.EndMin = Math.Min(1440, Math.Max(blk.StartMin + 1, nm));
+        db.SaveChanges();
+        BlocksChanged();
+    }
+
+    void StartNowForm()
+    {
+        form.Children.Clear();
+        var pick = BlockPicker();
+        form.Children.Add(pick.ui);
+        var name = Field(Ar ? "الاسم (اختياري)" : "Name (optional)", "");
+        var notes = Memo(Ar ? "ملاحظات (اختياري)" : "Notes (optional)");
+        var err = Ui.Text("", 12, Ui.Hex("#E5484D")); err.Margin = new Thickness(3, 2, 3, 4); form.Children.Add(err);
+        var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
+        row.Children.Add(Ui.Btn(Ui.Play, Ar ? "ابدأ دلوقتي" : "Start now", () =>
+        {
+            int typeId = pick.typeId();
+            if (typeId == 0) { err.Text = Ar ? "ضيف نوع بلوك الأول" : "Add a block type first"; return; }
+            var now = DateTime.Now; int start = now.Hour * 60 + now.Minute;
+            var b = new Block
+            {
+                TypeId = typeId, Title = name.Text.Trim(), Notes = notes.Text.Trim(),
+                Date = now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                StartMin = start, EndMin = Math.Min(1440, start + 1), Status = "Doing", Live = true
+            };
+            using (var db = new AppDb())
+            {
+                int sub = pick.subId();
+                b.SubId = db.BlockSubcategories.Any(s => s.Id == sub && s.TypeId == typeId) ? sub : 0;
+                db.Blocks.Add(b); db.SaveChanges();
+            }
+            form.Children.Clear(); BlocksChanged();
+        }, Ui.AccentHex));
+        row.Children.Add(Ui.Btn("\uE711", Ar ? "إلغاء" : "Cancel", () => form.Children.Clear()));
+        form.Children.Add(row);
+    }
+
+    void LaterBlockForm()
+    {
+        form.Children.Clear();
+        var pick = BlockPicker();
+        form.Children.Add(pick.ui);
+        var name = Field(Ar ? "الاسم (اختياري)" : "Name (optional)", "");
+        var notes = Memo(Ar ? "ملاحظات (اختياري)" : "Notes (optional)");
+        var startAt = DateTime.Now.AddMinutes(30);
+        startAt = new DateTime(startAt.Year, startAt.Month, startAt.Day, startAt.Hour, startAt.Minute, 0).AddMinutes((5 - startAt.Minute % 5) % 5);
+        var day = startAt.Date; int mins = startAt.Hour * 60 + startAt.Minute;
+        var ci = CultureInfo.GetCultureInfo(Ar ? "ar-EG" : "en-US");
+        string DayLabel(DateTime d) => (Ar ? "التاريخ: " : "Date: ") + d.ToString("ddd d MMM yyyy", ci);
+        var pickDay = new Button { Content = Ui.Text(DayLabel(day), 13, Ui.Fg), Style = Ui.ButtonStyle, Background = Ui.Soft, Padding = new Thickness(10), Margin = new Thickness(0, 8, 0, 0) };
+        var calHost = new Border { Visibility = Visibility.Collapsed };
+        pickDay.Click += (_, _) => calHost.Visibility = calHost.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        calHost.Child = MiniCal(() => day, d => { day = d; pickDay.Content = Ui.Text(DayLabel(d), 13, Ui.Fg); calHost.Visibility = Visibility.Collapsed; });
+        form.Children.Add(pickDay); form.Children.Add(calHost);
+        var tl = Ui.Text(Ar ? "وقت البداية" : "Start time", 12, Ui.Dim); tl.Margin = new Thickness(3, 10, 3, 4); form.Children.Add(tl);
+        form.Children.Add(TimeBox(mins, v => mins = v));
+        var dur = Field(Ar ? "المدة بالدقايق" : "Duration (minutes)", Math.Clamp(AppSettings.Get("blockLen", 120), 15, 1440).ToString());
+        var chips = new UniformGrid { Columns = 4 };
+        foreach (var n in new[] { 15, 30, 60, 90 }) chips.Children.Add(Ui.Btn(Ui.Stopwatch, n.ToString(), () => dur.Text = n.ToString()));
+        form.Children.Add(chips);
+        var err = Ui.Text("", 12, Ui.Hex("#E5484D")); err.Margin = new Thickness(3, 2, 3, 4); form.Children.Add(err);
+        var row = new UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 0) };
+        row.Children.Add(Ui.Btn(Ui.Check, Ar ? "أضف البلوك" : "Add block", () =>
+        {
+            int typeId = pick.typeId();
+            if (typeId == 0) { err.Text = Ar ? "ضيف نوع بلوك الأول" : "Add a block type first"; return; }
+            if (!int.TryParse(dur.Text.Trim(), out int n) || n <= 0 || n > 1440) { err.Text = Ar ? "اكتب مدة صحيحة بالدقايق" : "Enter a valid duration in minutes"; return; }
+            var at = day.Date.AddMinutes(mins);
+            if (at <= DateTime.Now) { err.Text = Ar ? "الوقت ده عدّى، اختار وقت جاي" : "That time has already passed"; return; }
+            int end = mins + n;
+            if (end > 1440) { err.Text = Ar ? "لازم البلوك يخلص قبل ١٢ بالليل" : "The block must end before midnight"; return; }
+            var b = new Block
+            {
+                TypeId = typeId, Title = name.Text.Trim(), Notes = notes.Text.Trim(),
+                Date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                StartMin = mins, EndMin = end, Status = "Planned", Live = false
+            };
+            using (var db = new AppDb())
+            {
+                int sub = pick.subId();
+                b.SubId = db.BlockSubcategories.Any(s => s.Id == sub && s.TypeId == typeId) ? sub : 0;
+                if (db.Blocks.Any(x => x.Date == b.Date && x.Status != "Cancelled" && x.StartMin < b.EndMin && b.StartMin < x.EndMin))
+                {
+                    err.Text = Ar ? "فيه بلوك تاني في الوقت ده" : "Another block is already there"; return;
+                }
+                db.Blocks.Add(b); db.SaveChanges();
+            }
+            form.Children.Clear(); BlocksChanged();
+        }, Ui.AccentHex));
+        row.Children.Add(Ui.Btn("\uE711", Ar ? "إلغاء" : "Cancel", () => form.Children.Clear()));
+        form.Children.Add(row);
     }
 
     // Swipe up (wheel up / touch) on the island, or the Note action, opens this quick composer.

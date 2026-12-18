@@ -8,7 +8,8 @@ public class BlockType { public int Id { get; set; } public string Name { get; s
 public class BlockSubcategory { public int Id { get; set; } public int TypeId { get; set; } public string Name { get; set; } = ""; }
 
 // Date = "yyyy-MM-dd", StartMin/EndMin = minutes from midnight. SubId = 0 means no subcategory.
-public class Block { public int Id { get; set; } public int TypeId { get; set; } public int SubId { get; set; } public string Date { get; set; } = ""; public int StartMin { get; set; } public int EndMin { get; set; } public string Notes { get; set; } = ""; public string Status { get; set; } = "Planned"; }
+// Live = an open-ended block started from the island; while Doing its EndMin follows the current time.
+public class Block { public int Id { get; set; } public int TypeId { get; set; } public int SubId { get; set; } public string Title { get; set; } = ""; public string Date { get; set; } = ""; public int StartMin { get; set; } public int EndMin { get; set; } public string Notes { get; set; } = ""; public string Status { get; set; } = "Planned"; public bool Live { get; set; } }
 
 // Quick notes (the notes page + the island's swipe-up composer). Body may be plain text or sanitized HTML.
 public class Note { public int Id { get; set; } public string Title { get; set; } = ""; public string Body { get; set; } = ""; public long CreatedAt { get; set; } public long UpdatedAt { get; set; } public bool Pinned { get; set; } public bool Island { get; set; } }
@@ -35,6 +36,8 @@ public class AppDb : DbContext
         // Appointments were removed; drop the old table so no stale records remain.
         db.Database.ExecuteSqlRaw("DROP TABLE IF EXISTS QuickEvents");
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Blocks ADD COLUMN Status TEXT NOT NULL DEFAULT 'Planned'"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Blocks ADD COLUMN Title TEXT NOT NULL DEFAULT ''"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Blocks ADD COLUMN Live INTEGER NOT NULL DEFAULT 0"); } catch { }
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Timers (Id INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT NOT NULL, DurationSec INTEGER NOT NULL, RemainingSec INTEGER NOT NULL, Status TEXT NOT NULL, CreatedAt INTEGER NOT NULL, EndsAt INTEGER NOT NULL)");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS TimerLogs (Id INTEGER PRIMARY KEY AUTOINCREMENT, TimerId INTEGER NOT NULL, Action TEXT NOT NULL, At INTEGER NOT NULL, RemainingSec INTEGER NOT NULL)");
         db.Database.ExecuteSqlRaw("CREATE TABLE IF NOT EXISTS Reminders (Id INTEGER PRIMARY KEY AUTOINCREMENT, Title TEXT NOT NULL, DueAt INTEGER NOT NULL, Status TEXT NOT NULL)");

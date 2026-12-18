@@ -167,6 +167,7 @@ html[dir=rtl] .row.today .lbl{border-left:2px solid var(--accent)}
 html[dir=rtl] .block{box-shadow:inset -3px 0 0 #ffffff45,0 4px 12px #0003}
 .note{font-size:11px}
 .block.drag{cursor:grabbing;z-index:5;box-shadow:0 8px 22px #0007}
+.block.Live{min-width:28px}
 .block.dup{pointer-events:none;opacity:.86}
 .block.dup .h,.block.dup .del,.block.dup .done{display:none}
 .block.Doing{outline:2px solid var(--accent);outline-offset:1px;box-shadow:0 0 0 4px var(--accent-soft),0 7px 18px #0004}
@@ -314,6 +315,7 @@ dialog .hint{display:block;margin:-6px 0 12px}
 #blkView .bv-dot{width:42px;height:42px;border-radius:var(--r);display:grid;place-items:center;color:#fff;flex:none;box-shadow:0 6px 16px #0003}
 #blkView .bv-dot .ic{width:20px;height:20px}
 #blkView .bv-name{font-size:19px;font-weight:750}
+#blkView .bv-cat{font-size:12px;color:var(--dim);margin:2px 0 5px}
 #blkView .bv-meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .bv-cell{padding:10px 12px;background:var(--field);border:1px solid var(--line);border-radius:var(--r-sm)}
 .bv-cell small{display:block;color:var(--dim);font-size:11px;margin-bottom:3px}.bv-cell b{font-size:14px}
