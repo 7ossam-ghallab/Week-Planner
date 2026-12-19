@@ -3,6 +3,8 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 namespace WeekPlanner;
@@ -44,20 +46,18 @@ public static class AppSettings
     }
 }
 
-// Custom frameless alert windows: yellow = warning, red = missed (needs your answer)
+// Native notification cards and the block-end prompt window.
 public static class Alerts
 {
-    public static Action<int, string>? Resolve;
     public static Action<string, string>? Balloon;
-    static readonly Dictionary<int, DateTime> last = new();
-    static readonly Dictionary<int, (string kind, Window w, string lang)> open = new();
-    static readonly HashSet<int> dismissed = new();
+    static readonly Dictionary<int, Window> open = new();
+    static readonly Dictionary<int, Window> blockPrompts = new();
     static SolidColorBrush Hex(string h) => (SolidColorBrush)new BrushConverter().ConvertFromString(h)!;
 
     static void Restack()
     {
         var wa = SystemParameters.WorkArea; double y = wa.Bottom - 6;
-        foreach (var (_, w, _) in open.Values) { if (!w.IsLoaded) continue; y -= w.ActualHeight + 10; w.Left = wa.Right - w.ActualWidth - 16; w.Top = y; }
+        foreach (var w in open.Values) { if (!w.IsLoaded) continue; y -= w.ActualHeight + 10; w.Left = wa.Right - w.ActualWidth - 16; w.Top = y; }
     }
 
     static int seq = -1000;
@@ -74,57 +74,90 @@ public static class Alerts
             Content = Ui.NotifyBox(panel, Hex(bg), ar) };
         b.Click += (_, _) => w.Close(); panel.Children.Add(b);
         w.Loaded += (_, _) => Restack(); w.Closed += (_, _) => { open.Remove(id); Restack(); };
-        open[id] = ("Note", w, AppSettings.Lang()); w.Show();
+        open[id] = w; w.Show();
         if (seconds > 0) { var t = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) }; t.Tick += (_, _) => { t.Stop(); w.Close(); }; t.Start(); }
     }
 
-    public static void Close(int id)
+    public static bool IsBlockPromptOpen(int id) => blockPrompts.ContainsKey(id);
+    public static void CloseBlockPrompt(int id)
     {
-        dismissed.Remove(id); last.Remove(id);
-        if (open.TryGetValue(id, out var c)) { open.Remove(id); c.w.Close(); }
+        if (!blockPrompts.TryGetValue(id, out var w)) return;
+        blockPrompts.Remove(id);
+        try { w.Close(); } catch { }
     }
 
-    public static void Show(QuickEvent q, string kind, string lang, bool sound = true, int repeat = 0)
+    // Asks what to do when a block's time is up: extend the end time, keep it as finished, or cancel it.
+    public static void AskBlockEnd(int blockId, string title, string detail, int maxExtend, bool ar, Action<int> extend, Action keep, Action cancel)
     {
-        if (kind == "Warned" && dismissed.Contains(q.Id)) return;
-        if (open.TryGetValue(q.Id, out var cur))
-        {
-            // Same alert already showing in the current language: keep it (repeat flash handled below).
-            // A language switch closes it so the rebuilt window speaks the new language.
-            if (cur.kind == kind && cur.lang == lang)
-            {
-                if (repeat > 0 && kind == "Missed" && last.TryGetValue(q.Id, out var lt) && (DateTime.Now - lt).TotalMinutes >= repeat)
-                { last[q.Id] = DateTime.Now; cur.w.Topmost = false; cur.w.Topmost = true; if (sound) System.Media.SystemSounds.Exclamation.Play(); }
-                return;
-            }
-            Close(q.Id);
-        }
-        if (open.Keys.Count(k => k > -1000) >= 3) return;
-        bool red = kind == "Missed", ar = lang == "ar";
-        var ci = CultureInfo.GetCultureInfo(ar ? "ar-EG" : "en-US");
-        var timeText = DateTime.Today.AddMinutes(q.TimeMin).ToString(AppSettings.Get("timeFmt", "12") == "24" ? "HH:mm" : "h:mm tt", ci);
-        var status = Hex(red ? "#EF6268" : "#E8AD43");
+        if (blockPrompts.ContainsKey(blockId)) return;
+        var amber = Hex("#E8AD43");
         var panel = new StackPanel { Margin = new Thickness(18) };
-        panel.Children.Add(new TextBlock { Text = red ? (ar ? "فاتك المعاد" : "You missed this") : (ar ? "المعاد قرّب" : "Coming up soon"), FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Ui.Fg });
-        panel.Children.Add(new TextBlock { Text = $"{(q.Title == "" ? (ar ? "معاد" : "Event") : q.Title)} · {timeText}", FontSize = 13, Foreground = Ui.Dim, Margin = new Thickness(0, 7, 0, 15), TextWrapping = TextWrapping.Wrap });
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = ar ? HorizontalAlignment.Right : HorizontalAlignment.Left };
-        panel.Children.Add(row);
-        var w = new Window { WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
-            Topmost = true, ShowInTaskbar = false, ShowActivated = false, Width = 360, SizeToContent = SizeToContent.Height,
-            FontFamily = new FontFamily("Segoe UI"), FlowDirection = ar ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            Content = Ui.NotifyBox(panel, status, ar) };
-        void Btn(string text, Action a, bool primary = false)
+        panel.Children.Add(Ui.Text(ar ? "خلص وقت البلوك" : "Block time is up", 16, Ui.Fg, true));
+        var name = Ui.Text(title, 14, Ui.Fg, true); name.Margin = new Thickness(0, 7, 0, 2); panel.Children.Add(name);
+        panel.Children.Add(Ui.Text(detail, 12, Ui.Dim));
+        var label = Ui.Text(ar ? "تمدّه بكام دقيقة؟" : "Extend by (minutes)", 12, Ui.Dim); label.Margin = new Thickness(0, 14, 0, 4); panel.Children.Add(label);
+        var minBox = new TextBox
         {
-            var b = new Button { Style = Ui.ButtonStyle, Content = text, Padding = new Thickness(14, 7, 14, 7), Margin = new Thickness(3),
-                Background = primary ? status : Ui.Soft, Foreground = primary ? Ui.On(status.Color) : Ui.Fg };
-            b.Click += (_, _) => { a(); w.Close(); }; row.Children.Add(b);
-        }
-        if (red) { Btn(ar ? "حضرت" : "Attended", () => Resolve?.Invoke(q.Id, "Confirmed"), true); Btn(ar ? "فاتني" : "Skip", () => Resolve?.Invoke(q.Id, "Skipped")); }
-        else Btn(ar ? "تمام" : "OK", () => dismissed.Add(q.Id), true);
-        w.Closed += (_, _) => { if (open.TryGetValue(q.Id, out var c) && c.w == w) open.Remove(q.Id); Restack(); };
-        open[q.Id] = (kind, w, lang); last[q.Id] = DateTime.Now; w.Loaded += (_, _) => Restack(); w.Show();
-        if (sound) (red ? System.Media.SystemSounds.Exclamation : System.Media.SystemSounds.Asterisk).Play();
-        Balloon?.Invoke(q.Title == "" ? (ar ? "معاد" : "Event") : q.Title, red ? (ar ? "فاتك المعاد" : "You missed this") : (ar ? "المعاد قرّب" : "Coming up soon"));
-    }
+            Text = "15", Width = 90, HorizontalAlignment = ar ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            Background = Ui.Soft, Foreground = Ui.Fg, CaretBrush = Ui.Fg, BorderBrush = Ui.Edge, BorderThickness = new Thickness(1),
+            Padding = new Thickness(8, 6, 8, 6), FontSize = 14
+        };
+        panel.Children.Add(minBox);
+        var error = Ui.Text("", 11, Hex("#E5484D")); error.Margin = new Thickness(0, 5, 0, 0); panel.Children.Add(error);
 
+        Window? w = null; bool done = false;
+        void Finish(Action a)
+        {
+            if (done) return;
+            done = true;
+            blockPrompts.Remove(blockId);
+            w?.Close();
+            a();
+        }
+        Action doExtend = () =>
+        {
+            if (!int.TryParse(minBox.Text.Trim(), out var minutes) || minutes <= 0)
+            {
+                error.Text = ar ? "اكتب عدد دقايق صحيح" : "Enter a valid number of minutes";
+                minBox.Focus(); minBox.SelectAll(); return;
+            }
+            if (minutes > maxExtend)
+            {
+                error.Text = (ar ? "الحد الأقصى " : "Maximum ") + maxExtend + (ar ? " دقيقة" : " minutes");
+                minBox.Focus(); minBox.SelectAll(); return;
+            }
+            Finish(() => extend(minutes));
+        };
+        var buttons = new UniformGrid { Columns = 3, Margin = new Thickness(0, 14, 0, 0) };
+        var extendBtn = Ui.Btn(Ui.Play, ar ? "مدّ الوقت" : "Extend", doExtend, "#E8AD43");
+        var keepBtn = Ui.Btn(Ui.Check, ar ? "سيبه زي ما هو" : "Keep as is", () => Finish(keep));
+        var cancelBtn = Ui.Btn(Ui.Stop, ar ? "ألغيه" : "Cancel it", () => Finish(cancel));
+        buttons.Children.Add(extendBtn); buttons.Children.Add(keepBtn); buttons.Children.Add(cancelBtn);
+        panel.Children.Add(buttons);
+        if (maxExtend <= 0)
+        {
+            extendBtn.IsEnabled = false;
+            error.Foreground = Ui.Dim;
+            error.Text = ar ? "مفيش مساحة لتمديد الوقت النهاردة" : "No room to extend today";
+        }
+        minBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            if (extendBtn.IsEnabled) doExtend();
+        };
+
+        w = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
+            Topmost = true, ShowInTaskbar = false, ShowActivated = true, Width = 500, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            FontFamily = new FontFamily("Segoe UI"), FlowDirection = ar ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            Content = Ui.NotifyBox(panel, amber, ar)
+        };
+        w.Closed += (_, _) => { blockPrompts.Remove(blockId); };
+        blockPrompts[blockId] = w;
+        w.Loaded += (_, _) => { minBox.Focus(); minBox.SelectAll(); };
+        w.Show(); w.Activate();
+    }
 }

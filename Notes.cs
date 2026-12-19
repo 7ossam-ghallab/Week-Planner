@@ -3,13 +3,23 @@ namespace WeekPlanner;
 
 public static class NotesService
 {
+    public static readonly string[] Palette = { "#5B8DEF", "#8B5CF6", "#EC4899", "#EF4444", "#F59E0B", "#22C55E", "#14B8A6", "#64748B" };
     public static event Action? Changed;
     static long Now => DateTimeOffset.Now.ToUnixTimeMilliseconds();
 
-    public static Note Add(string title, string body)
+    // Accept a #RRGGBB colour only; anything else falls back to the app accent.
+    public static string CleanColor(string? color)
+    {
+        color = (color ?? "").Trim();
+        if (color.Length != 7 || color[0] != '#') return "";
+        foreach (var ch in color.AsSpan(1)) if (!Uri.IsHexDigit(ch)) return "";
+        return color.ToUpperInvariant();
+    }
+
+    public static Note Add(string title, string body, string? color = null)
     {
         var now = Now;
-        var n = new Note { Title = (title ?? "").Trim(), Body = body ?? "", CreatedAt = now, UpdatedAt = now };
+        var n = new Note { Title = (title ?? "").Trim(), Body = body ?? "", Color = CleanColor(color), CreatedAt = now, UpdatedAt = now };
         using var db = new AppDb();
         db.Notes.Add(n);
         db.SaveChanges();
@@ -17,7 +27,7 @@ public static class NotesService
         return n;
     }
 
-    public static Note? Update(int id, string title, string body, bool? pinned = null)
+    public static Note? Update(int id, string title, string body, bool? pinned = null, string? color = null)
     {
         using var db = new AppDb();
         var n = db.Notes.Find(id);
@@ -26,6 +36,7 @@ public static class NotesService
         n.Body = body ?? "";
         n.UpdatedAt = Now;
         if (pinned != null) n.Pinned = pinned.Value;
+        if (color != null) n.Color = CleanColor(color);
         db.SaveChanges();
         Changed?.Invoke();
         return n;
@@ -67,6 +78,12 @@ public static class NotesService
     {
         using var db = new AppDb();
         return db.Notes.AsNoTracking().Where(n => n.Island).OrderByDescending(n => n.UpdatedAt).Take(IslandMax).ToList();
+    }
+
+    public static Note? Get(int id)
+    {
+        using var db = new AppDb();
+        return db.Notes.AsNoTracking().FirstOrDefault(n => n.Id == id);
     }
 
     public static List<Note> Snapshot(string? query = null)

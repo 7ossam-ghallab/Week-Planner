@@ -36,6 +36,41 @@ public static class TimeService
         else return;
         Log(db, t, action); db.SaveChanges(); Changed?.Invoke();
     }
+    // Edit a timer's name and/or duration (minutes). Elapsed time on an active timer is preserved.
+    public static bool EditTimer(int id, string title, int minutes)
+    {
+        if (minutes <= 0 || minutes > 1440) return false;
+        using var db = new AppDb(); var t = db.Timers.Find(id);
+        if (t == null) return false;
+        int newDur = minutes * 60;
+        t.Title = title;
+        if (newDur != t.DurationSec)
+        {
+            if (t.Status is "Running" or "Paused")
+            {
+                int elapsed = Math.Clamp(t.DurationSec - Left(t), 0, Math.Max(0, t.DurationSec));
+                int left = Math.Max(0, newDur - elapsed);
+                t.DurationSec = newDur; t.RemainingSec = left;
+                if (left <= 0) { t.Status = "Done"; t.RemainingSec = 0; }
+                else if (t.Status == "Running") t.EndsAt = Now + left * 1000L;
+            }
+            else if (t.Status == "Stopped") { t.DurationSec = newDur; t.RemainingSec = newDur; }
+            else { t.DurationSec = newDur; t.RemainingSec = 0; }
+        }
+        if (t.Status == "Running") t.RemainingSec = Left(t);
+        Log(db, t, "Edit");
+        db.SaveChanges(); Changed?.Invoke(); return true;
+    }
+    // Edit a reminder's name and/or due time. A pending reminder must stay in the future.
+    public static bool EditReminder(int id, string title, long dueAt)
+    {
+        using var db = new AppDb(); var r = db.Reminders.Find(id);
+        if (r == null || r.Status == "Cancelled") return false;
+        if (r.Status == "Pending" && dueAt <= Now) return false;
+        r.Title = title; r.DueAt = dueAt;
+        if (r.Status == "Done" && dueAt > Now) r.Status = "Pending";
+        db.SaveChanges(); Changed?.Invoke(); return true;
+    }
     // Hard delete: removes the timer and its log history (works on a running/paused timer too).
     public static void DeleteTimer(int id)
     {

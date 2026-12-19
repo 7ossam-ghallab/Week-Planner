@@ -3,7 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 namespace WeekPlanner;
 
-// Export / import of everything the app stores locally (blocks, types, appointments, timers, reminders, settings)
+// Export / import of everything the app stores locally (blocks, types, timers, reminders, notes, settings)
 public static class Backup
 {
     static readonly JsonSerializerOptions Opt = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, WriteIndented = true };
@@ -15,7 +15,7 @@ public static class Backup
         var data = new
         {
             app = "WeekPlanner", version = 2, exportedAt = DateTime.Now.ToString("o"), settings = AppSettings.Load(),
-            types = db.BlockTypes.ToList(), blocks = db.Blocks.ToList(), events = db.QuickEvents.ToList(),
+            types = db.BlockTypes.ToList(), blocks = db.Blocks.ToList(),
             timers = db.Timers.ToList(), timerLogs = db.TimerLogs.ToList(), reminders = db.Reminders.ToList(), notes = db.Notes.ToList()
         };
         return JsonSerializer.Serialize(data, Opt);
@@ -28,7 +28,7 @@ public static class Backup
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("app", out var app) || app.GetString() != "WeekPlanner") return false;
         List<T> L<T>(string name) => root.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.Array ? JsonSerializer.Deserialize<List<T>>(e.GetRawText(), Opt) ?? new List<T>() : new List<T>();
-        var types = L<BlockType>("types"); var blocks = L<Block>("blocks"); var events = L<QuickEvent>("events");
+        var types = L<BlockType>("types"); var blocks = L<Block>("blocks");
         var timers = L<TimerItem>("timers"); var logs = L<TimerLog>("timerLogs"); var reminders = L<Reminder>("reminders"); var notes = L<Note>("notes");
 
         var dir = Path.Combine(DataDir, "backups"); Directory.CreateDirectory(dir);
@@ -37,7 +37,6 @@ public static class Backup
         using var db = new AppDb();
         using var tx = db.Database.BeginTransaction();
         // Fixed list of tables: no user input reaches these statements.
-        db.Database.ExecuteSqlRaw("DELETE FROM QuickEvents");
         db.Database.ExecuteSqlRaw("DELETE FROM Blocks");
         db.Database.ExecuteSqlRaw("DELETE FROM BlockTypes");
         db.Database.ExecuteSqlRaw("DELETE FROM TimerLogs");
@@ -45,7 +44,7 @@ public static class Backup
         db.Database.ExecuteSqlRaw("DELETE FROM Reminders");
         db.Database.ExecuteSqlRaw("DELETE FROM Notes");
         db.ChangeTracker.Clear();
-        db.BlockTypes.AddRange(types); db.Blocks.AddRange(blocks); db.QuickEvents.AddRange(events);
+        db.BlockTypes.AddRange(types); db.Blocks.AddRange(blocks);
         db.Timers.AddRange(timers); db.TimerLogs.AddRange(logs); db.Reminders.AddRange(reminders); db.Notes.AddRange(notes);
         db.SaveChanges(); tx.Commit();
         if (root.TryGetProperty("settings", out var st) && st.ValueKind == JsonValueKind.Object) AppSettings.Save(st);
